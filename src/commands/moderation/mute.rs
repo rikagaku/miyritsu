@@ -25,7 +25,14 @@ pub async fn action(
         .await?;
 
     let case = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone())
-        .add(user.id, ctx.author().id, PunishmentType::Mute, reason, created_at, expires_at)
+        .add(
+            user.id,
+            ctx.author().id,
+            PunishmentType::Mute,
+            reason,
+            created_at,
+            expires_at,
+        )
         .await?;
 
     Ok(case.case)

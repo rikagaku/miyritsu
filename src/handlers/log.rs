@@ -87,7 +87,10 @@ pub async fn report_to_developer(
             chunk
         };
 
-        if let Err(err) = developer_id.dm(http, CreateMessage::new().content(content)).await {
+        if let Err(err) = developer_id
+            .dm(http, CreateMessage::new().content(content))
+            .await
+        {
             warn!(%err, "failed to deliver error report to developer");
             return Err(err.into());
         }
@@ -97,11 +100,7 @@ pub async fn report_to_developer(
 }
 
 /// Report an error: log it, and forward it to the developer if it is internal.
-pub async fn report(
-    http: Option<&serenity::Http>,
-    developer_id: Option<UserId>,
-    error: &BotErr,
-) {
+pub async fn report(http: Option<&serenity::Http>, developer_id: Option<UserId>, error: &BotErr) {
     if error.is_user_error() {
         info!(kind = %error.kind, message = %error.message, "user error");
         return;

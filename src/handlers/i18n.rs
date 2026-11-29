@@ -12,8 +12,7 @@ impl I18nHandler {
         for mut command in commands {
             for locale in enums::SupportedLocales::iter() {
                 let name_locale_index = format!("command.{}.name", command.name);
-                let description_locale_index =
-                    format!("command.{}.description", command.name);
+                let description_locale_index = format!("command.{}.description", command.name);
 
                 command
                     .name_localizations
@@ -29,14 +28,12 @@ impl I18nHandler {
                     let param_description_locale_index =
                         format!("command.{}.{}.description", command.name, param.name);
 
-                    param.name_localizations.insert(
-                        locale.to_string(),
-                        t!(param_name_locale_index).into(),
-                    );
+                    param
+                        .name_localizations
+                        .insert(locale.to_string(), t!(param_name_locale_index).into());
                     param.description_localizations.insert(
                         locale.to_string(),
-                        t!(param_description_locale_index)
-                            .into(),
+                        t!(param_description_locale_index).into(),
                     );
                 }
             }
