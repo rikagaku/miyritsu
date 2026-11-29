@@ -79,9 +79,10 @@ async fn main() {
                 prefix: Some("f.".to_string()),
                 ..Default::default()
             },
-            event_handler: |ctx, event, _framework, _err| {
+            event_handler: |ctx, event, framework, _err| {
                 Box::pin(async move {
-                    handlers::event::Handler {}.match_event(ctx, event).await;
+                    let data = framework.user_data().await;
+                    handlers::event::dispatch(ctx, data, event).await;
                     Ok(())
                 })
             },
