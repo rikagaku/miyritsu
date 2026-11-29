@@ -55,3 +55,90 @@ command.prevent.limit.name:
 command.prevent.limit.description:
     en: "Timeout duration in minutes."
     pt-BR: "Duração do castigo em minutos."
+
+command.ban.name:
+    en: "ban"
+    pt-BR: "banir"
+command.ban.description:
+    en: "Ban a user for a given time and reason."
+    pt-BR: "Bane um usuário por um tempo e motivo."
+command.ban.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.ban.user.description:
+    en: "Who do you want to ban?"
+    pt-BR: "Quem você quer banir?"
+command.ban.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.ban.reason.description:
+    en: "Why ban them?"
+    pt-BR: "Qual o motivo do banimento?"
+command.ban.limit.name:
+    en: "limit"
+    pt-BR: "limite"
+command.ban.limit.description:
+    en: "How long (e.g. 1d, 2h30min)."
+    pt-BR: "Por quanto tempo (ex.: 1d, 2h30min)."
+command.ban.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.ban.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.mute.name:
+    en: "mute"
+    pt-BR: "silenciar"
+command.mute.description:
+    en: "Mute a user for a given time and reason."
+    pt-BR: "Silencia um usuário por um tempo e motivo."
+command.mute.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.mute.user.description:
+    en: "Who do you want to mute?"
+    pt-BR: "Quem você quer silenciar?"
+command.mute.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.mute.reason.description:
+    en: "Why mute them?"
+    pt-BR: "Qual o motivo do silenciamento?"
+command.mute.limit.name:
+    en: "limit"
+    pt-BR: "limite"
+command.mute.limit.description:
+    en: "How long (e.g. 1h, 2d)."
+    pt-BR: "Por quanto tempo (ex.: 1h, 2d)."
+command.mute.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.mute.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.warn.name:
+    en: "warn"
+    pt-BR: "advertir"
+command.warn.description:
+    en: "Warn a user with a reason."
+    pt-BR: "Adverte um usuário com um motivo."
+command.warn.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.warn.user.description:
+    en: "Who do you want to warn?"
+    pt-BR: "Quem você quer advertir?"
+command.warn.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.warn.reason.description:
+    en: "Why warn them?"
+    pt-BR: "Qual o motivo da advertência?"
+command.warn.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.warn.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
