@@ -8,5 +8,6 @@ pub fn get_commands() -> Vec<poise::Command<BotData, crate::handlers::error::Bot
     vec![
         util::ping::ping(),
         moderation::kick::kick(),
+        moderation::prevent::prevent(),
     ]
 }

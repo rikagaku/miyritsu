@@ -1,0 +1,74 @@
+#![allow(clippy::double_must_use)] // injected by #[async_trait]
+
+//! Repository traits. Handlers depend only on these, never on SQL.
+//!
+//! Adding a Postgres backend means implementing these traits again;
+//! no command or handler code needs to change.
+
+use async_trait::async_trait;
+
+use super::domain::{
+    AutoReportPreset, CommandPermission, Guild, NewPunishment, Punishment, User,
+};
+use crate::handlers::error::BotErr;
+
+#[async_trait]
+pub trait GuildRepository: Send + Sync {
+    /// Insert the guild or update its name.
+    async fn upsert(&self, id: &str, name: &str) -> Result<Guild, BotErr>;
+    async fn find(&self, id: &str) -> Result<Option<Guild>, BotErr>;
+}
+
+#[async_trait]
+pub trait UserRepository: Send + Sync {
+    async fn upsert(&self, id: &str, is_moderator: bool) -> Result<User, BotErr>;
+    async fn find(&self, id: &str) -> Result<Option<User>, BotErr>;
+}
+
+#[async_trait]
+pub trait PunishmentRepository: Send + Sync {
+    /// Persist a new case, assigning the next case number for the guild atomically.
+    async fn add(&self, punishment: NewPunishment) -> Result<Punishment, BotErr>;
+    async fn find(&self, guild_id: &str, case: i64) -> Result<Option<Punishment>, BotErr>;
+    async fn list_by_user(&self, guild_id: &str, user_id: &str) -> Result<Vec<Punishment>, BotErr>;
+    async fn list_by_guild(&self, guild_id: &str) -> Result<Vec<Punishment>, BotErr>;
+    /// Mark a case as undone. Idempotent.
+    async fn undo(&self, guild_id: &str, case: i64) -> Result<(), BotErr>;
+    /// Change the reason of an existing case.
+    async fn edit_reason(&self, guild_id: &str, case: i64, reason: &str) -> Result<(), BotErr>;
+}
+
+#[async_trait]
+pub trait CommandPermissionRepository: Send + Sync {
+    /// Create the given commands for the guild if they don't exist yet (idempotent).
+    async fn ensure(&self, guild_id: &str, commands: &[&str]) -> Result<(), BotErr>;
+    async fn get(
+        &self,
+        guild_id: &str,
+        command_name: &str,
+    ) -> Result<Option<CommandPermission>, BotErr>;
+    async fn list(&self, guild_id: &str) -> Result<Vec<CommandPermission>, BotErr>;
+}
+
+#[async_trait]
+pub trait PresetRepository: Send + Sync {
+    async fn create(&self, preset: AutoReportPreset) -> Result<AutoReportPreset, BotErr>;
+    async fn list(&self, guild_id: &str) -> Result<Vec<AutoReportPreset>, BotErr>;
+    async fn delete(&self, guild_id: &str, name: &str) -> Result<(), BotErr>;
+    async fn mark_reported(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+    ) -> Result<(), BotErr>;
+}
+
+/// Bundles every repository so handlers receive a single object.
+#[derive(Clone)]
+pub struct Repositories {
+    pub guilds: std::sync::Arc<dyn GuildRepository>,
+    pub users: std::sync::Arc<dyn UserRepository>,
+    pub punishments: std::sync::Arc<dyn PunishmentRepository>,
+    pub permissions: std::sync::Arc<dyn CommandPermissionRepository>,
+    pub presets: std::sync::Arc<dyn PresetRepository>,
+}
