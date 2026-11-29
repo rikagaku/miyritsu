@@ -30,3 +30,7 @@ reply.internal_error:
 use.command.only_server:
     en: "This command can only be used in a server!"
     pt-BR: "Este comando só pode ser usado em um servidor!"
+
+reply.permission.denied:
+    en: "You don't have permission to use this command."
+    pt-BR: "Você não tem permissão para usar este comando."

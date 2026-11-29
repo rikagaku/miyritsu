@@ -18,6 +18,7 @@ mod utils;
 pub struct BotData {
     pub repositories: db::repository::Repositories,
     pub developer_id: Option<serenity::UserId>,
+    pub permissions: std::sync::Arc<handlers::permission::PermissionsHandler>,
 }
 
 pub type Context<'a> = poise::Context<'a, BotData, BotErr>;
@@ -60,6 +61,13 @@ async fn main() {
         .expect("failed to open the database");
     let repositories = db::build_sqlite_repositories(pool);
 
+    let permissions_path =
+        env::var("PERMISSIONS_FILE").unwrap_or_else(|_| "permissions.json".to_string());
+    let permissions = handlers::permission::PermissionsHandler::load_from(&permissions_path)
+        .expect("failed to load permissions.json");
+    let permissions = std::sync::Arc::new(permissions);
+    let check_permissions = permissions.clone();
+
     let get_commands = commands::get_commands();
     let commands = handlers::i18n::I18nHandler::internationalize_slash(get_commands);
     let command_names: Vec<String> = commands.iter().map(|c| c.name.clone()).collect();
@@ -77,6 +85,42 @@ async fn main() {
                     Ok(())
                 })
             },
+            command_check: Some(|ctx| {
+                Box::pin(async move {
+                    let Some(guild_id) = ctx.guild_id() else {
+                        return Ok(true);
+                    };
+                    let member = ctx.author_member().await;
+                    let Some(member) = member else {
+                        return Ok(true);
+                    };
+
+                    let permissions = ctx
+                        .data()
+                        .permissions
+                        .clone();
+                    let is_admin = member
+                        .permissions
+                        .map(|p| p.administrator())
+                        .unwrap_or(false);
+                    let roles: Vec<String> = member.roles.iter().map(|r| r.get().to_string()).collect();
+
+                    let allowed = permissions.is_allowed(
+                        &guild_id.get().to_string(),
+                        &ctx.command().name,
+                        &roles,
+                        is_admin,
+                    );
+
+                    if !allowed {
+                        let _ = ctx
+                            .say(t!("reply.permission.denied").to_string())
+                            .await;
+                    }
+
+                    Ok(allowed)
+                })
+            }),
             on_error: |error| {
                 Box::pin(async move {
                     handlers::error_hook::handle(error).await;
@@ -85,6 +129,7 @@ async fn main() {
             ..Default::default()
         })
         .setup(move |ctx, _ready, framework| {
+            let check_permissions = check_permissions.clone();
             Box::pin(async move {
                 if let Some(guild_id) = development_guild {
                     poise::builtins::register_in_guild(
@@ -105,10 +150,14 @@ async fn main() {
                         .ensure(&guild_id.get().to_string(), &names)
                         .await?;
                 }
+                check_permissions
+                    .sync(repositories.permissions.as_ref())
+                    .await?;
 
                 Ok(BotData {
                     repositories,
                     developer_id,
+                    permissions,
                 })
             })
         })
