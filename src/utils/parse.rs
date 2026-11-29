@@ -26,6 +26,7 @@ use crate::handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin};
 /// The function will return an error if the given string is empty, if the string contains an
 /// invalid operator, if the string contains an invalid unit, if the string contains an invalid
 /// number, or if the string does not match the expected format.
+#[allow(dead_code)] // superseded by utils::duration for new code
 pub fn limit_to_milli(mut limit: String) -> Result<u64, BotErr> {
     limit = limit.replace(" ", "");
 
@@ -78,9 +79,9 @@ pub fn limit_to_milli(mut limit: String) -> Result<u64, BotErr> {
         }
 
         // Transform the values into milliseconds and place them in the operations vector
-        for (_, limit_part) in limit_parts.iter().enumerate() {
+        for limit_part in limit_parts.iter() {
             if operators.contains(&limit_part.as_str()) {
-                if operations_in_milli.len() == 0 && limit_part == operators[0] {
+                if operations_in_milli.is_empty() && limit_part == operators[0] {
                     continue;
                 }
 
@@ -125,7 +126,7 @@ pub fn limit_to_milli(mut limit: String) -> Result<u64, BotErr> {
 
         // Calculate operations
         let mut last_operator = operators[0];
-        for (_, operation) in operations_in_milli.iter().enumerate() {
+        for operation in operations_in_milli.iter() {
             if operators.contains(&operation.as_str()) {
                 last_operator = operation;
             } else {

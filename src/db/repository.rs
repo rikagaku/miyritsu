@@ -7,9 +7,7 @@
 
 use async_trait::async_trait;
 
-use super::domain::{
-    AutoReportPreset, CommandPermission, Guild, NewPunishment, Punishment, User,
-};
+use super::domain::{AutoReportPreset, CommandPermission, Guild, NewPunishment, Punishment, User};
 use crate::handlers::error::BotErr;
 
 #[async_trait]

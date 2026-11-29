@@ -25,7 +25,11 @@ pub async fn connect(url: &str) -> Result<SqlitePool, BotErr> {
         .connect(url)
         .await
         .map_err(|e| {
-            BotErr::new(e.to_string(), ErrorKind::Other, crate::handlers::error::ErrorOrigin::External)
+            BotErr::new(
+                e.to_string(),
+                ErrorKind::Other,
+                crate::handlers::error::ErrorOrigin::External,
+            )
         })?;
 
     // WAL keeps readers from blocking writers, which matters for a bot.
@@ -43,7 +47,11 @@ pub async fn connect(url: &str) -> Result<SqlitePool, BotErr> {
             continue;
         }
         sqlx::query(statement).execute(&pool).await.map_err(|e| {
-            BotErr::new(e.to_string(), ErrorKind::Other, crate::handlers::error::ErrorOrigin::Internal)
+            BotErr::new(
+                e.to_string(),
+                ErrorKind::Other,
+                crate::handlers::error::ErrorOrigin::Internal,
+            )
         })?;
     }
 
@@ -262,10 +270,11 @@ impl PunishmentRepository for SqlitePunishmentRepository {
     }
 
     async fn list_by_guild(&self, guild_id: &str) -> Result<Vec<Punishment>, BotErr> {
-        let rows = sqlx::query("SELECT * FROM punishments WHERE guild_id = ?1 ORDER BY case_number ASC")
-            .bind(guild_id)
-            .fetch_all(&self.pool)
-            .await?;
+        let rows =
+            sqlx::query("SELECT * FROM punishments WHERE guild_id = ?1 ORDER BY case_number ASC")
+                .bind(guild_id)
+                .fetch_all(&self.pool)
+                .await?;
 
         Ok(rows.iter().map(row_to_punishment).collect())
     }
@@ -369,7 +378,8 @@ fn row_to_preset(row: &sqlx::sqlite::SqliteRow) -> AutoReportPreset {
 #[async_trait]
 impl PresetRepository for SqlitePresetRepository {
     async fn create(&self, preset: AutoReportPreset) -> Result<AutoReportPreset, BotErr> {
-        let reported = serde_json::to_string(&preset.already_reported).unwrap_or_else(|_| "[]".into());
+        let reported =
+            serde_json::to_string(&preset.already_reported).unwrap_or_else(|_| "[]".into());
 
         sqlx::query(
             "INSERT INTO auto_report_presets

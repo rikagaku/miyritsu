@@ -131,10 +131,7 @@ impl PermissionsHandler {
     }
 
     /// Sync every guild/command from the file into the database (idempotent).
-    pub async fn sync(
-        &self,
-        repository: &dyn CommandPermissionRepository,
-    ) -> Result<(), BotErr> {
+    pub async fn sync(&self, repository: &dyn CommandPermissionRepository) -> Result<(), BotErr> {
         for (guild_id, guild) in &self.file {
             let names: Vec<&str> = guild.commands.keys().map(String::as_str).collect();
             repository.ensure(guild_id, &names).await?;

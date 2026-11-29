@@ -59,7 +59,11 @@ pub fn limit_to_millis(limit: &str) -> Result<i64, BotErr> {
         let amount = value
             .checked_mul(unit_ms)
             .ok_or_else(|| BotErr::user("limit overflow", ErrorKind::InvalidValue))?;
-        total = if sign == '-' { total - amount } else { total + amount };
+        total = if sign == '-' {
+            total - amount
+        } else {
+            total + amount
+        };
     }
 
     if total < 0 {
@@ -78,7 +82,12 @@ fn unit_to_millis(unit: &str) -> Result<i64, BotErr> {
         "w" => 604_800_000,
         "m" => 2_592_000_000,
         "y" => 31_536_000_000,
-        _ => return Err(BotErr::user(format!("unknown unit `{unit}`"), ErrorKind::SyntaxError)),
+        _ => {
+            return Err(BotErr::user(
+                format!("unknown unit `{unit}`"),
+                ErrorKind::SyntaxError,
+            ))
+        }
     };
     Ok(ms)
 }
