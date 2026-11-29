@@ -34,3 +34,7 @@ use.command.only_server:
 reply.permission.denied:
     en: "You don't have permission to use this command."
     pt-BR: "Você não tem permissão para usar este comando."
+
+reply.punishment.success:
+    en: "User has been {action} (case #{case})."
+    pt-BR: "Usuário foi {action} (caso #{case})."
