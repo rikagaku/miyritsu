@@ -31,3 +31,27 @@ command.kick.reason.name:
     pt-BR: "motivo"
 command.kick.reason.description:
     en: "What is the reason?"
+command.prevent.name:
+    en: "prevent"
+    pt-BR: "prevenir"
+command.prevent.description:
+    en: "Apply a preventive timeout to a user."
+    pt-BR: "Aplica um castigo preventivo temporário a um usuário."
+command.prevent.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.prevent.user.description:
+    en: "Who do you want to prevent?"
+    pt-BR: "Quem você quer prevenir?"
+command.prevent.topcase.name:
+    en: "topcase"
+    pt-BR: "tópico"
+command.prevent.topcase.description:
+    en: "Create a topcase for this measure."
+    pt-BR: "Criar um tópico para esta medida."
+command.prevent.limit.name:
+    en: "limit"
+    pt-BR: "limite"
+command.prevent.limit.description:
+    en: "Timeout duration in minutes."
+    pt-BR: "Duração do castigo em minutos."

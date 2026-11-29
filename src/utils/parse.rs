@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use regex::Regex;
 
-use crate::handlers::error::{BotErr, BotError, Error, ErrorKind, ErrorOrigin};
+use crate::handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin};
 
 /// Transforms a given string into milliseconds.
 ///

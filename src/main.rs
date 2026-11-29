@@ -7,18 +7,17 @@ use handlers::error::BotErr;
 use poise::serenity_prelude as serenity;
 
 use serenity::all::{ApplicationId, ClientBuilder, GatewayIntents, GuildId};
-use std::{env, sync::Arc};
-use tokio::sync::Mutex;
+use std::env;
 
 mod commands;
+mod db;
 mod handlers;
-#[allow(warnings, unused)]
-mod prisma;
 mod tests;
 mod utils;
 
 pub struct BotData {
-    pub prisma: Arc<Mutex<prisma::PrismaClient>>,
+    pub repositories: db::repository::Repositories,
+    pub developer_id: Option<serenity::UserId>,
 }
 
 pub type Context<'a> = poise::Context<'a, BotData, BotErr>;
@@ -28,6 +27,7 @@ rust_i18n::i18n!();
 #[tokio::main]
 async fn main() {
     dotenv().ok();
+    handlers::log::init();
 
     let intents = GatewayIntents::GUILDS
         | GatewayIntents::GUILD_MESSAGES
@@ -41,17 +41,28 @@ async fn main() {
     let app_id: ApplicationId = env::var("CLIENT_ID")
         .expect("Expected a client id")
         .parse()
-        .unwrap();
+        .expect("CLIENT_ID must be a valid application id");
+    let database_url = env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://miyritsu.db".to_string());
+    let development_guild = env::var("GUILD_ID")
+        .ok()
+        .and_then(|id| id.parse::<u64>().ok())
+        .map(GuildId::new);
+    let developer_id = env::var("DEVELOPER_ID")
+        .ok()
+        .and_then(|id| id.parse::<u64>().ok())
+        .map(serenity::UserId::new);
 
     env::remove_var("TOKEN");
     env::remove_var("CLIENT_ID");
 
-    let prisma_client = Arc::new(Mutex::new(
-        prisma::PrismaClient::_builder().build().await.unwrap(),
-    ));
+    let pool = db::sqlite::connect(&database_url)
+        .await
+        .expect("failed to open the database");
+    let repositories = db::build_sqlite_repositories(pool);
 
     let get_commands = commands::get_commands();
     let commands = handlers::i18n::I18nHandler::internationalize_slash(get_commands);
+    let command_names: Vec<String> = commands.iter().map(|c| c.name.clone()).collect();
 
     let framework = poise::Framework::<BotData, BotErr>::builder()
         .options(poise::FrameworkOptions {
@@ -62,29 +73,42 @@ async fn main() {
             },
             event_handler: |ctx, event, _framework, _err| {
                 Box::pin(async move {
-                    let handler = handlers::event::Handler {};
-
-                    handler.match_event(ctx, event).await;
-
+                    handlers::event::Handler {}.match_event(ctx, event).await;
                     Ok(())
+                })
+            },
+            on_error: |error| {
+                Box::pin(async move {
+                    handlers::error_hook::handle(error).await;
                 })
             },
             ..Default::default()
         })
-        .setup(|ctx, _ready, framework| {
+        .setup(move |ctx, _ready, framework| {
             Box::pin(async move {
-                //poise::builtins::register_globally(ctx, &framework.options().commands).await?;
+                if let Some(guild_id) = development_guild {
+                    poise::builtins::register_in_guild(
+                        ctx,
+                        &framework.options().commands,
+                        guild_id,
+                    )
+                    .await?;
+                } else {
+                    poise::builtins::register_globally(ctx, &framework.options().commands).await?;
+                }
 
-                // dev
-                poise::builtins::register_in_guild(
-                    ctx,
-                    &framework.options().commands,
-                    GuildId::new(1102710490922238042),
-                )
-                .await?;
+                // Make sure every command has a permission entry for the guild.
+                if let Some(guild_id) = development_guild {
+                    let names: Vec<&str> = command_names.iter().map(String::as_str).collect();
+                    repositories
+                        .permissions
+                        .ensure(&guild_id.get().to_string(), &names)
+                        .await?;
+                }
 
                 Ok(BotData {
-                    prisma: prisma_client,
+                    repositories,
+                    developer_id,
                 })
             })
         })
@@ -97,5 +121,7 @@ async fn main() {
         .await
         .expect("Error creating client");
 
-    discord_client.start().await.unwrap()
+    if let Err(err) = discord_client.start().await {
+        tracing::error!(%err, "discord client stopped");
+    }
 }
