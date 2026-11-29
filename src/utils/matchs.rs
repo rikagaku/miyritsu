@@ -2,7 +2,7 @@ use poise::Context;
 use serenity::all::GuildId;
 
 use crate::{
-    handlers::error::{BotErr, BotError, Error, ErrorKind, ErrorOrigin},
+    handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin},
     BotData,
 };
 

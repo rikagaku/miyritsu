@@ -1,0 +1,84 @@
+//! Pure domain types. These have no knowledge of the database backend,
+//! so switching SQLite -> Postgres never touches business logic.
+
+use chrono::{DateTime, Utc};
+use strum_macros::{Display, EnumString};
+
+/// A moderation punishment kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Display, EnumString)]
+#[strum(serialize_all = "lowercase")]
+pub enum PunishmentType {
+    Kick,
+    Warn,
+    Mute,
+    Ban,
+    Unkick,
+    Unwarn,
+    Unmute,
+    Unban,
+}
+
+/// A single moderation case.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Punishment {
+    pub case: i64,
+    pub guild_id: String,
+    pub user_id: String,
+    pub moderator_id: String,
+    pub kind: PunishmentType,
+    pub reason: String,
+    pub created_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+    pub undone: bool,
+}
+
+/// New case to persist. The case number is assigned by the repository.
+#[derive(Debug, Clone)]
+pub struct NewPunishment {
+    pub guild_id: String,
+    pub user_id: String,
+    pub moderator_id: String,
+    pub kind: PunishmentType,
+    pub reason: String,
+    pub created_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+}
+
+/// Who can use a command in a given guild.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandPermission {
+    pub guild_id: String,
+    pub command_name: String,
+    /// `public`, `private`, or a comma-separated list of role ids.
+    pub allowed: String,
+    pub min_viewer: String,
+}
+
+/// A guild registered in the bot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Guild {
+    pub id: String,
+    pub name: String,
+}
+
+/// A Discord user known to the bot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct User {
+    pub id: String,
+    pub is_moderator: bool,
+}
+
+/// An autoreport preset, scoped to a guild.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AutoReportPreset {
+    pub id: String,
+    pub guild_id: String,
+    pub name: String,
+    pub chat_id: String,
+    pub log_chat_id: String,
+    pub emoji: String,
+    pub emoji_id: Option<String>,
+    pub custom_emoji: bool,
+    pub react_new_messages: bool,
+    pub already_reported: Vec<String>,
+}
