@@ -43,7 +43,8 @@ async fn main() {
         .expect("Expected a client id")
         .parse()
         .expect("CLIENT_ID must be a valid application id");
-    let database_url = env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://miyritsu.db".to_string());
+    let database_url =
+        env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://miyritsu.db".to_string());
     let development_guild = env::var("GUILD_ID")
         .ok()
         .and_then(|id| id.parse::<u64>().ok())
@@ -96,15 +97,13 @@ async fn main() {
                         return Ok(true);
                     };
 
-                    let permissions = ctx
-                        .data()
-                        .permissions
-                        .clone();
+                    let permissions = ctx.data().permissions.clone();
                     let is_admin = member
                         .permissions
                         .map(|p| p.administrator())
                         .unwrap_or(false);
-                    let roles: Vec<String> = member.roles.iter().map(|r| r.get().to_string()).collect();
+                    let roles: Vec<String> =
+                        member.roles.iter().map(|r| r.get().to_string()).collect();
 
                     let allowed = permissions.is_allowed(
                         &guild_id.get().to_string(),
@@ -114,9 +113,7 @@ async fn main() {
                     );
 
                     if !allowed {
-                        let _ = ctx
-                            .say(t!("reply.permission.denied").to_string())
-                            .await;
+                        let _ = ctx.say(t!("reply.permission.denied").to_string()).await;
                     }
 
                     Ok(allowed)
