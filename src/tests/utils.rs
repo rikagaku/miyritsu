@@ -92,7 +92,7 @@ pub mod parse {
         );
 
         assert_eq!(
-            limit_to_milli("1min - 1min + 1d".to_string()).unwrap(),
+            limit_to_milli("1min - 1min + 1min".to_string()).unwrap(),
             60000,
             "Test inverted sum and subtraction, 1min - 1min + 1min to 60000"
         );

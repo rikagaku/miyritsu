@@ -1,0 +1,455 @@
+//! SQLite implementation of the repository traits.
+//!
+//! Only this module knows about SQL. Every query lives here so a
+//! Postgres adapter can be added without touching handlers.
+
+use async_trait::async_trait;
+use chrono::{DateTime, TimeZone, Utc};
+use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
+use sqlx::Row;
+
+use super::domain::{
+    AutoReportPreset, CommandPermission, Guild, NewPunishment, Punishment, PunishmentType, User,
+};
+use super::repository::{
+    CommandPermissionRepository, GuildRepository, PresetRepository, PunishmentRepository,
+    UserRepository,
+};
+use crate::handlers::error::{BotErr, ErrorKind};
+
+const SCHEMA: &str = include_str!("schema.sql");
+
+pub async fn connect(url: &str) -> Result<SqlitePool, BotErr> {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(5)
+        .connect(url)
+        .await
+        .map_err(|e| {
+            BotErr::new(e.to_string(), ErrorKind::Other, crate::handlers::error::ErrorOrigin::External)
+        })?;
+
+    // WAL keeps readers from blocking writers, which matters for a bot.
+    sqlx::query("PRAGMA journal_mode = WAL;")
+        .execute(&pool)
+        .await
+        .ok();
+    sqlx::query("PRAGMA foreign_keys = ON;")
+        .execute(&pool)
+        .await
+        .ok();
+
+    for statement in SCHEMA.split(';') {
+        if statement.trim().is_empty() {
+            continue;
+        }
+        sqlx::query(statement).execute(&pool).await.map_err(|e| {
+            BotErr::new(e.to_string(), ErrorKind::Other, crate::handlers::error::ErrorOrigin::Internal)
+        })?;
+    }
+
+    Ok(pool)
+}
+
+fn to_millis(dt: DateTime<Utc>) -> i64 {
+    dt.timestamp_millis()
+}
+
+fn from_millis(ms: i64) -> DateTime<Utc> {
+    Utc.timestamp_millis_opt(ms).single().unwrap_or_default()
+}
+
+fn kind_from_str(value: &str) -> PunishmentType {
+    value.parse().unwrap_or(PunishmentType::Warn)
+}
+
+pub struct SqliteGuildRepository {
+    pool: SqlitePool,
+}
+
+pub struct SqliteUserRepository {
+    pool: SqlitePool,
+}
+
+pub struct SqlitePunishmentRepository {
+    pool: SqlitePool,
+}
+
+pub struct SqliteCommandPermissionRepository {
+    pool: SqlitePool,
+}
+
+pub struct SqlitePresetRepository {
+    pool: SqlitePool,
+}
+
+impl SqliteGuildRepository {
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+}
+
+impl SqliteUserRepository {
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+}
+
+impl SqlitePunishmentRepository {
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+}
+
+impl SqliteCommandPermissionRepository {
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+}
+
+impl SqlitePresetRepository {
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+}
+
+#[async_trait]
+impl GuildRepository for SqliteGuildRepository {
+    async fn upsert(&self, id: &str, name: &str) -> Result<Guild, BotErr> {
+        sqlx::query(
+            "INSERT INTO guilds (id, name) VALUES (?1, ?2)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name",
+        )
+        .bind(id)
+        .bind(name)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(Guild {
+            id: id.to_string(),
+            name: name.to_string(),
+        })
+    }
+
+    async fn find(&self, id: &str) -> Result<Option<Guild>, BotErr> {
+        let row = sqlx::query("SELECT id, name FROM guilds WHERE id = ?1")
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await?;
+
+        Ok(row.map(|row| Guild {
+            id: row.get("id"),
+            name: row.get("name"),
+        }))
+    }
+}
+
+#[async_trait]
+impl UserRepository for SqliteUserRepository {
+    async fn upsert(&self, id: &str, is_moderator: bool) -> Result<User, BotErr> {
+        sqlx::query(
+            "INSERT INTO users (id, is_moderator) VALUES (?1, ?2)
+             ON CONFLICT(id) DO UPDATE SET is_moderator = excluded.is_moderator",
+        )
+        .bind(id)
+        .bind(is_moderator as i64)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(User {
+            id: id.to_string(),
+            is_moderator,
+        })
+    }
+
+    async fn find(&self, id: &str) -> Result<Option<User>, BotErr> {
+        let row = sqlx::query("SELECT id, is_moderator FROM users WHERE id = ?1")
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await?;
+
+        Ok(row.map(|row| User {
+            id: row.get("id"),
+            is_moderator: row.get::<i64, _>("is_moderator") != 0,
+        }))
+    }
+}
+
+fn row_to_punishment(row: &sqlx::sqlite::SqliteRow) -> Punishment {
+    Punishment {
+        case: row.get("case_number"),
+        guild_id: row.get("guild_id"),
+        user_id: row.get("user_id"),
+        moderator_id: row.get("moderator_id"),
+        kind: kind_from_str(&row.get::<String, _>("kind")),
+        reason: row.get("reason"),
+        created_at: from_millis(row.get("created_at")),
+        expires_at: from_millis(row.get("expires_at")),
+        undone: row.get::<i64, _>("undone") != 0,
+    }
+}
+
+#[async_trait]
+impl PunishmentRepository for SqlitePunishmentRepository {
+    async fn add(&self, punishment: NewPunishment) -> Result<Punishment, BotErr> {
+        // Ensure the guild exists so the foreign key holds.
+        sqlx::query("INSERT OR IGNORE INTO guilds (id, name) VALUES (?1, '')")
+            .bind(&punishment.guild_id)
+            .execute(&self.pool)
+            .await?;
+
+        let mut tx = self.pool.begin().await?;
+
+        // Atomic case allocation: the aggregated MAX runs inside the write
+        // transaction, so concurrent inserts cannot take the same number.
+        let next_case: i64 = sqlx::query_scalar(
+            "SELECT COALESCE(MAX(case_number), 0) + 1 FROM punishments WHERE guild_id = ?1",
+        )
+        .bind(&punishment.guild_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+        sqlx::query(
+            "INSERT INTO punishments
+                (case_number, guild_id, user_id, moderator_id, kind, reason, created_at, expires_at, undone)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0)",
+        )
+        .bind(next_case)
+        .bind(&punishment.guild_id)
+        .bind(&punishment.user_id)
+        .bind(&punishment.moderator_id)
+        .bind(punishment.kind.to_string())
+        .bind(&punishment.reason)
+        .bind(to_millis(punishment.created_at))
+        .bind(to_millis(punishment.expires_at))
+        .execute(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
+
+        Ok(Punishment {
+            case: next_case,
+            guild_id: punishment.guild_id,
+            user_id: punishment.user_id,
+            moderator_id: punishment.moderator_id,
+            kind: punishment.kind,
+            reason: punishment.reason,
+            created_at: punishment.created_at,
+            expires_at: punishment.expires_at,
+            undone: false,
+        })
+    }
+
+    async fn find(&self, guild_id: &str, case: i64) -> Result<Option<Punishment>, BotErr> {
+        let row = sqlx::query("SELECT * FROM punishments WHERE guild_id = ?1 AND case_number = ?2")
+            .bind(guild_id)
+            .bind(case)
+            .fetch_optional(&self.pool)
+            .await?;
+
+        Ok(row.as_ref().map(row_to_punishment))
+    }
+
+    async fn list_by_user(&self, guild_id: &str, user_id: &str) -> Result<Vec<Punishment>, BotErr> {
+        let rows = sqlx::query(
+            "SELECT * FROM punishments WHERE guild_id = ?1 AND user_id = ?2 ORDER BY case_number ASC",
+        )
+        .bind(guild_id)
+        .bind(user_id)
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(rows.iter().map(row_to_punishment).collect())
+    }
+
+    async fn list_by_guild(&self, guild_id: &str) -> Result<Vec<Punishment>, BotErr> {
+        let rows = sqlx::query("SELECT * FROM punishments WHERE guild_id = ?1 ORDER BY case_number ASC")
+            .bind(guild_id)
+            .fetch_all(&self.pool)
+            .await?;
+
+        Ok(rows.iter().map(row_to_punishment).collect())
+    }
+
+    async fn undo(&self, guild_id: &str, case: i64) -> Result<(), BotErr> {
+        sqlx::query("UPDATE punishments SET undone = 1 WHERE guild_id = ?1 AND case_number = ?2")
+            .bind(guild_id)
+            .bind(case)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn edit_reason(&self, guild_id: &str, case: i64, reason: &str) -> Result<(), BotErr> {
+        sqlx::query("UPDATE punishments SET reason = ?3 WHERE guild_id = ?1 AND case_number = ?2")
+            .bind(guild_id)
+            .bind(case)
+            .bind(reason)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl CommandPermissionRepository for SqliteCommandPermissionRepository {
+    async fn ensure(&self, guild_id: &str, commands: &[&str]) -> Result<(), BotErr> {
+        for command in commands {
+            sqlx::query(
+                "INSERT OR IGNORE INTO command_permissions
+                    (guild_id, command_name, allowed, min_viewer)
+                 VALUES (?1, ?2, 'private', 'private')",
+            )
+            .bind(guild_id)
+            .bind(command)
+            .execute(&self.pool)
+            .await?;
+        }
+        Ok(())
+    }
+
+    async fn get(
+        &self,
+        guild_id: &str,
+        command_name: &str,
+    ) -> Result<Option<CommandPermission>, BotErr> {
+        let row = sqlx::query(
+            "SELECT guild_id, command_name, allowed, min_viewer
+             FROM command_permissions WHERE guild_id = ?1 AND command_name = ?2",
+        )
+        .bind(guild_id)
+        .bind(command_name)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(|row| CommandPermission {
+            guild_id: row.get("guild_id"),
+            command_name: row.get("command_name"),
+            allowed: row.get("allowed"),
+            min_viewer: row.get("min_viewer"),
+        }))
+    }
+
+    async fn list(&self, guild_id: &str) -> Result<Vec<CommandPermission>, BotErr> {
+        let rows = sqlx::query(
+            "SELECT guild_id, command_name, allowed, min_viewer
+             FROM command_permissions WHERE guild_id = ?1",
+        )
+        .bind(guild_id)
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(rows
+            .iter()
+            .map(|row| CommandPermission {
+                guild_id: row.get("guild_id"),
+                command_name: row.get("command_name"),
+                allowed: row.get("allowed"),
+                min_viewer: row.get("min_viewer"),
+            })
+            .collect())
+    }
+}
+
+fn row_to_preset(row: &sqlx::sqlite::SqliteRow) -> AutoReportPreset {
+    let already_reported: String = row.get("already_reported");
+    AutoReportPreset {
+        id: row.get("id"),
+        guild_id: row.get("guild_id"),
+        name: row.get("name"),
+        chat_id: row.get("chat_id"),
+        log_chat_id: row.get("log_chat_id"),
+        emoji: row.get("emoji"),
+        emoji_id: row.get("emoji_id"),
+        custom_emoji: row.get::<i64, _>("custom_emoji") != 0,
+        react_new_messages: row.get::<i64, _>("react_new_messages") != 0,
+        already_reported: serde_json::from_str(&already_reported).unwrap_or_default(),
+    }
+}
+
+#[async_trait]
+impl PresetRepository for SqlitePresetRepository {
+    async fn create(&self, preset: AutoReportPreset) -> Result<AutoReportPreset, BotErr> {
+        let reported = serde_json::to_string(&preset.already_reported).unwrap_or_else(|_| "[]".into());
+
+        sqlx::query(
+            "INSERT INTO auto_report_presets
+                (id, guild_id, name, chat_id, log_chat_id, emoji, emoji_id,
+                 custom_emoji, react_new_messages, already_reported)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        )
+        .bind(&preset.id)
+        .bind(&preset.guild_id)
+        .bind(&preset.name)
+        .bind(&preset.chat_id)
+        .bind(&preset.log_chat_id)
+        .bind(&preset.emoji)
+        .bind(&preset.emoji_id)
+        .bind(preset.custom_emoji as i64)
+        .bind(preset.react_new_messages as i64)
+        .bind(&reported)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(preset)
+    }
+
+    async fn list(&self, guild_id: &str) -> Result<Vec<AutoReportPreset>, BotErr> {
+        let rows =
+            sqlx::query("SELECT * FROM auto_report_presets WHERE guild_id = ?1 ORDER BY name ASC")
+                .bind(guild_id)
+                .fetch_all(&self.pool)
+                .await?;
+
+        Ok(rows.iter().map(row_to_preset).collect())
+    }
+
+    async fn delete(&self, guild_id: &str, name: &str) -> Result<(), BotErr> {
+        sqlx::query("DELETE FROM auto_report_presets WHERE guild_id = ?1 AND name = ?2")
+            .bind(guild_id)
+            .bind(name)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn mark_reported(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+    ) -> Result<(), BotErr> {
+        let row = sqlx::query(
+            "SELECT already_reported FROM auto_report_presets WHERE guild_id = ?1 AND name = ?2",
+        )
+        .bind(guild_id)
+        .bind(name)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        let Some(row) = row else {
+            return Err(BotErr::new(
+                format!("preset `{name}` not found"),
+                ErrorKind::NotFound,
+                crate::handlers::error::ErrorOrigin::User,
+            ));
+        };
+
+        let raw: String = row.get("already_reported");
+        let mut reported: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
+        if !reported.iter().any(|id| id == message_id) {
+            reported.push(message_id.to_string());
+        }
+
+        sqlx::query(
+            "UPDATE auto_report_presets SET already_reported = ?3
+             WHERE guild_id = ?1 AND name = ?2",
+        )
+        .bind(guild_id)
+        .bind(name)
+        .bind(serde_json::to_string(&reported).unwrap_or_else(|_| "[]".into()))
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
+}

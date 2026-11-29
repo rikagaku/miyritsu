@@ -21,3 +21,12 @@ log.current.gateway_heartbeat:
 
 reply.kick.success:
     en: "User has been kicked!"
+reply.prevent.success:
+    en: "User has been prevented!"
+    pt-BR: "Usuário foi prevenido!"
+reply.internal_error:
+    en: "Something went wrong. The developer has been notified."
+    pt-BR: "Algo deu errado. O desenvolvedor foi avisado."
+use.command.only_server:
+    en: "This command can only be used in a server!"
+    pt-BR: "Este comando só pode ser usado em um servidor!"

@@ -1,6 +1,6 @@
 use regex::Regex;
 
-use crate::handlers::error::{BotErr, Error, BotError, ErrorKind, ErrorOrigin};
+use crate::handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin};
 
 use super::{values::structs::ExtractedEmoji, verify};
 
