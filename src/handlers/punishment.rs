@@ -55,7 +55,9 @@ impl PunishmentHandler {
     }
 
     pub async fn list_by_guild(&self) -> Result<Vec<Punishment>, BotErr> {
-        self.repository.list_by_guild(&self.guild_id.to_string()).await
+        self.repository
+            .list_by_guild(&self.guild_id.to_string())
+            .await
     }
 
     pub async fn undo(&self, case: i64) -> Result<(), BotErr> {

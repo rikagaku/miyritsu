@@ -1,10 +1,10 @@
-use strum_macros::{EnumIter, Display};
+use strum_macros::{Display, EnumIter};
 
 #[derive(PartialEq, Debug)]
 pub enum EmojiFormat {
     Unicode,
     Custom,
-    Discord
+    Discord,
 }
 
 #[derive(EnumIter, Display)]

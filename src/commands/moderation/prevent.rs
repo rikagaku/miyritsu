@@ -61,7 +61,10 @@ pub async fn prevent(
     let end_time = chrono::Utc::now()
         .checked_add_signed(Duration::minutes(limit as i64))
         .ok_or_else(|| {
-            BotError::internal("Error calculating the end of the timeout.", ErrorKind::Other)
+            BotError::internal(
+                "Error calculating the end of the timeout.",
+                ErrorKind::Other,
+            )
         })?;
 
     member

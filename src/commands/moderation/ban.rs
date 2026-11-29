@@ -18,10 +18,19 @@ pub async fn action(
     let created_at = ctx.created_at().to_utc();
     let expires_at = duration::expiration(created_at, limit)?;
 
-    guild_id.ban_with_reason(ctx.http(), user.id, 0, &reason).await?;
+    guild_id
+        .ban_with_reason(ctx.http(), user.id, 0, &reason)
+        .await?;
 
     let case = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone())
-        .add(user.id, ctx.author().id, PunishmentType::Ban, reason, created_at, expires_at)
+        .add(
+            user.id,
+            ctx.author().id,
+            PunishmentType::Ban,
+            reason,
+            created_at,
+            expires_at,
+        )
         .await?;
 
     Ok(case.case)
