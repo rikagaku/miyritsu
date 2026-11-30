@@ -146,6 +146,9 @@ pub async fn dispatch(ctx: &serenity::Context, data: &BotData, event: &serenity:
                 channel = %new_message.channel_id,
                 "message received"
             );
+            if !new_message.author.bot {
+                react_for_emote_presets(ctx, data, new_message).await;
+            }
         }
         serenity::FullEvent::ReactionAdd { add_reaction } => {
             let event = ReactionEvent {
@@ -181,6 +184,49 @@ fn reaction_id(emoji: &ReactionType) -> Option<String> {
     }
 }
 
+/// React to a new message for every matching `Emote` preset.
+async fn react_for_emote_presets(
+    ctx: &serenity::Context,
+    data: &BotData,
+    message: &serenity::Message,
+) {
+    let Some(guild_id) = message.guild_id else {
+        return;
+    };
+
+    let presets = match data
+        .repositories
+        .presets
+        .list(&guild_id.get().to_string())
+        .await
+    {
+        Ok(presets) => presets,
+        Err(err) => {
+            warn!(%err, "failed to load presets for autoemote");
+            return;
+        }
+    };
+
+    for preset in presets
+        .iter()
+        .filter(|p| p.kind == crate::db::domain::PresetKind::Emote)
+        .filter(|p| p.chat_id == message.channel_id.get().to_string())
+    {
+        let Some(reaction) = crate::commands::moderation::autoemote::reaction_type(
+            &preset.emoji,
+            preset.emoji_id.as_deref(),
+            preset.custom_emoji,
+        ) else {
+            warn!(preset = %preset.name, "invalid emoji in autoemote preset");
+            continue;
+        };
+
+        if let Err(err) = message.react(&ctx.http, reaction).await {
+            warn!(%err, preset = %preset.name, "failed to react for autoemote");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,6 +236,7 @@ mod tests {
             id: "1".into(),
             guild_id: "g".into(),
             name: name.into(),
+            kind: crate::db::domain::PresetKind::Report,
             chat_id: chat.into(),
             log_chat_id: "log".into(),
             emoji: emoji.into(),

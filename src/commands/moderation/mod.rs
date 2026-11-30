@@ -1,3 +1,4 @@
+pub mod autoemote;
 pub mod autoreport;
 pub mod ban;
 pub mod case;
