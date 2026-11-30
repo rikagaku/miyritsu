@@ -36,6 +36,9 @@ services:
       - miyritsu_data:/app/data
     networks:
       - miyritsu_net
+    ports:
+      # lldb-server started by scripts/debug.
+      - "2129:2129"
     # Debugging aid; only for development.
     cap_add:
       - SYS_PTRACE
