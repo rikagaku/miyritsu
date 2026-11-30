@@ -3,7 +3,7 @@ set -euo pipefail
 
 docker rm -f miyritsu_app 2>/dev/null || true
 
-docker compose -f docker-compose.yml -f config/docker-compose_dev.yml up -d
+docker compose --profile dev up -d --build app
 
 echo "Starting dev mode"
 
