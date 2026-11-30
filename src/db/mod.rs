@@ -1,3 +1,34 @@
+//! Persistence layer.
+//!
+//! # Architecture
+//!
+//! The layer is split in three parts so the database backend can be replaced
+//! without touching business logic:
+//!
+//! - [`domain`] — pure types (`Punishment`, `Guild`, `AutoReportPreset`, ...).
+//!   They know nothing about SQL or any driver.
+//! - [`repository`] — traits describing every operation. Commands and handlers
+//!   depend on these traits, never on a concrete backend.
+//! - [`sqlite`] — the SQLite adapter. It is the only module that writes SQL.
+//!
+//! Handlers receive the repositories through [`repository::Repositories`],
+//! which is stored in `BotData`.
+//!
+//! # Adding another backend (e.g. Postgres)
+//!
+//! 1. Add a module next to [`sqlite`] (e.g. `src/db/postgres.rs`) holding the
+//!    connection type and one struct per repository trait.
+//! 2. Implement every trait from [`repository`] for those structs. The domain
+//!    types are backend-agnostic, so only the queries and row mapping change.
+//! 3. Map driver errors into [`crate::handlers::error::BotErr`]; never leak a
+//!    driver error type to callers.
+//! 4. Add a `build_<backend>_repositories(...) -> Repositories` constructor next
+//!    to [`build_sqlite_repositories`].
+//! 5. Choose the backend at startup in `main` based on configuration.
+//!
+//! No command or handler file should need to change. If one does, the
+//! abstraction leaked and should be fixed instead.
+
 pub mod domain;
 pub mod repository;
 pub mod sqlite;
