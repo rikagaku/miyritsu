@@ -7,6 +7,7 @@ use crate::{
     utils, BotData,
 };
 
+/// Record a kick case. Returns nothing on success.
 pub async fn action(
     ctx: Context<'_, BotData, BotErr>,
     guild_id: GuildId,

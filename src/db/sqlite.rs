@@ -19,6 +19,7 @@ use crate::handlers::error::{BotErr, ErrorKind};
 
 const SCHEMA: &str = include_str!("schema.sql");
 
+/// Open the SQLite pool, apply PRAGMAs and create the schema.
 pub async fn connect(url: &str) -> Result<SqlitePool, BotErr> {
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
@@ -70,51 +71,61 @@ fn kind_from_str(value: &str) -> PunishmentType {
     value.parse().unwrap_or(PunishmentType::Warn)
 }
 
+/// SQLite adapter for guild records.
 pub struct SqliteGuildRepository {
     pool: SqlitePool,
 }
 
+/// SQLite adapter for users.
 pub struct SqliteUserRepository {
     pool: SqlitePool,
 }
 
+/// SQLite adapter for punishments.
 pub struct SqlitePunishmentRepository {
     pool: SqlitePool,
 }
 
+/// SQLite adapter for command permissions.
 pub struct SqliteCommandPermissionRepository {
     pool: SqlitePool,
 }
 
+/// SQLite adapter for presets.
 pub struct SqlitePresetRepository {
     pool: SqlitePool,
 }
 
 impl SqliteGuildRepository {
+    /// Build the adapter over a shared connection pool.
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
 }
 
 impl SqliteUserRepository {
+    /// Build the adapter over a shared connection pool.
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
 }
 
 impl SqlitePunishmentRepository {
+    /// Build the adapter over a shared connection pool.
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
 }
 
 impl SqliteCommandPermissionRepository {
+    /// Build the adapter over a shared connection pool.
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
 }
 
 impl SqlitePresetRepository {
+    /// Build the adapter over a shared connection pool.
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }

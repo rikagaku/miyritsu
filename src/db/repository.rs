@@ -10,6 +10,7 @@ use async_trait::async_trait;
 use super::domain::{AutoReportPreset, CommandPermission, Guild, NewPunishment, Punishment, User};
 use crate::handlers::error::BotErr;
 
+/// Guild records (upsert on join, lookup by id).
 #[async_trait]
 pub trait GuildRepository: Send + Sync {
     /// Insert the guild or update its name.
@@ -17,12 +18,14 @@ pub trait GuildRepository: Send + Sync {
     async fn find(&self, id: &str) -> Result<Option<Guild>, BotErr>;
 }
 
+/// Known Discord users.
 #[async_trait]
 pub trait UserRepository: Send + Sync {
     async fn upsert(&self, id: &str, is_moderator: bool) -> Result<User, BotErr>;
     async fn find(&self, id: &str) -> Result<Option<User>, BotErr>;
 }
 
+/// Moderation cases, with atomic case numbering.
 #[async_trait]
 pub trait PunishmentRepository: Send + Sync {
     /// Persist a new case, assigning the next case number for the guild atomically.
@@ -36,6 +39,7 @@ pub trait PunishmentRepository: Send + Sync {
     async fn edit_reason(&self, guild_id: &str, case: i64, reason: &str) -> Result<(), BotErr>;
 }
 
+/// Per-guild command authorization.
 #[async_trait]
 pub trait CommandPermissionRepository: Send + Sync {
     /// Create the given commands for the guild if they don't exist yet (idempotent).
@@ -55,6 +59,7 @@ pub trait CommandPermissionRepository: Send + Sync {
     ) -> Result<(), BotErr>;
 }
 
+/// Autoreport/autoemote presets, scoped per guild.
 #[async_trait]
 pub trait PresetRepository: Send + Sync {
     async fn create(&self, preset: AutoReportPreset) -> Result<AutoReportPreset, BotErr>;

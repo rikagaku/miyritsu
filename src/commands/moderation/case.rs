@@ -118,6 +118,7 @@ pub async fn punishment(_ctx: Context<'_>) -> Result<(), BotErr> {
     Ok(())
 }
 
+/// List a user's cases, one page at a time.
 #[poise::command(slash_command, guild_only)]
 pub async fn list(
     ctx: Context<'_>,
@@ -144,6 +145,7 @@ pub async fn list(
     Ok(())
 }
 
+/// Undo a case and record the inverse punishment.
 #[poise::command(slash_command, guild_only)]
 pub async fn undo(
     ctx: Context<'_>,
@@ -190,6 +192,7 @@ pub async fn undo(
     Ok(())
 }
 
+/// Change the reason of an existing case.
 #[poise::command(slash_command, guild_only)]
 pub async fn reason(
     ctx: Context<'_>,
