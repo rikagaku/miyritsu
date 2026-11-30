@@ -1,21 +1,23 @@
 #!/bin/bash
+set -euo pipefail
 
-docker rm miyritsu_db; docker compose -f docker-compose.yml -f config/docker-compose_dev.yml up -d
+docker rm -f miyritsu_app 2>/dev/null || true
 
-echo "Starting dev mode";
+docker compose -f docker-compose.yml -f config/docker-compose_dev.yml up -d
+
+echo "Starting dev mode"
 
 STARTED=false
 TRIES=1
-while [ $STARTED = false ]; do
-    sleep 1;
+while [ "$STARTED" = false ]; do
+    sleep 1
+    echo "Waiting for dev mode to start... ($TRIES)"
 
-    echo "Waiting for dev mode to start... ($TRIES)";
-
-    if docker ps | grep -q miyritsu_app; then
-        STARTED=true;
+    if docker ps --format '{{.Names}}' | grep -q miyritsu_app; then
+        STARTED=true
     fi
 
     TRIES=$((TRIES + 1))
 done
 
-dockersh miyritsu_app
+docker compose exec app bash
