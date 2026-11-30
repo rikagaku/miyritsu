@@ -52,6 +52,25 @@ The important rule: **handlers and commands depend on the repository traits in
 `src/db/repository.rs`, never on SQL directly.** All queries live in
 `src/db/sqlite.rs`. That is what keeps another database backend swappable.
 
+### Adding a database backend
+
+The persistence layer is split so a new backend does not touch business logic:
+
+1. `src/db/domain.rs` — pure types, backend-agnostic.
+2. `src/db/repository.rs` — traits every backend implements.
+3. `src/db/sqlite.rs` — the only place that writes SQL.
+
+To add (for example) Postgres:
+
+1. Create `src/db/postgres.rs` with a connection type and one struct per
+   repository trait.
+2. Implement each trait, mapping driver errors into `BotErr`.
+3. Add `build_postgres_repositories(...) -> Repositories` in `src/db/mod.rs`.
+4. Select the backend at startup based on configuration.
+
+If a command or handler needs changes, the abstraction leaked — fix it there
+instead.
+
 ## Before opening a merge request
 
 Run the same checks CI runs:
