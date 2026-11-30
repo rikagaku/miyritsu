@@ -1,4 +1,5 @@
 pub mod ban;
+pub mod case;
 pub mod kick;
 pub mod mute;
 pub mod prevent;

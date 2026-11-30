@@ -38,3 +38,16 @@ reply.permission.denied:
 reply.punishment.success:
     en: "User has been {action} (case #{case})."
     pt-BR: "Usuário foi {action} (caso #{case})."
+
+reply.case.not_found:
+    en: "Case #{case} was not found."
+    pt-BR: "O caso #{case} não foi encontrado."
+reply.punishment.cannot_undo:
+    en: "You can't undo an undo."
+    pt-BR: "Você não pode revogar uma revogação."
+reply.punishment.undone:
+    en: "Punishment undone."
+    pt-BR: "Punição revogada."
+reply.punishment.reason_updated:
+    en: "Reason of case #{case} updated."
+    pt-BR: "Motivo do caso #{case} atualizado."
