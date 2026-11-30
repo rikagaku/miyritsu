@@ -82,3 +82,7 @@ reply.movecontent.canceled:
 reply.movecontent.done:
     en: "Done: {files} file(s) moved, {skipped} message(s) without files, {failures} failure(s)."
     pt-BR: "Concluído: {files} arquivo(s) movido(s), {skipped} mensagem(ns) sem arquivos, {failures} falha(s)."
+
+reply.prevent.default_reason:
+    en: "Preventive measure, no reason given."
+    pt-BR: "Medida preventiva, motivo não informado."
