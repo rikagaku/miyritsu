@@ -52,6 +52,15 @@ The production image is a multi-stage build (Rust builder → slim Debian
 runtime), runs as a non-root user, and keeps SQLite on a named volume
 (`miyritsu_data`). A healthcheck verifies the process is alive.
 
+## 🐛 Debugging
+The dev image ships `gdb` and `lldb`. To attach a debugger:
+
+```bash
+./scripts/debug        # builds a debug binary and starts lldb-server on :2129
+```
+
+Then attach with the VS Code `lldb` launch configuration (`.vscode/launch.json`).
+
 ## 🛠️ Documentation
 All extra documentation and guides are organized in our wiki. Access it from the repository's wiki tab.
 

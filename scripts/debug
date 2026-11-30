@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+
+# Debug the bot with lldb inside the dev container.
+#
+#   ./scripts/debug              # start and wait for a client on :2129
+#   ./scripts/debug --batch      # run without an interactive client
+#
+# The dev container keeps SYS_PTRACE so the debugger can attach.
+
+BUILD_ARGS=()
+if [ "${1:-}" != "--no-build" ]; then
+    BUILD_ARGS+=(--build)
+fi
+
+docker compose --profile dev up -d ${BUILD_ARGS[*]:-} app
+
+echo "Building a debug binary inside the container"
+docker compose exec -T app cargo build
+
+echo "Starting lldb-server on 0.0.0.0:2129"
+docker compose exec -T app lldb-server g 0.0.0.0:2129 -- /app/target/debug/miyritsu
