@@ -384,6 +384,7 @@ fn row_to_preset(row: &sqlx::sqlite::SqliteRow) -> AutoReportPreset {
         id: row.get("id"),
         guild_id: row.get("guild_id"),
         name: row.get("name"),
+        kind: row.get::<String, _>("kind").parse().unwrap_or_default(),
         chat_id: row.get("chat_id"),
         log_chat_id: row.get("log_chat_id"),
         emoji: row.get("emoji"),
@@ -402,13 +403,14 @@ impl PresetRepository for SqlitePresetRepository {
 
         sqlx::query(
             "INSERT INTO auto_report_presets
-                (id, guild_id, name, chat_id, log_chat_id, emoji, emoji_id,
+                (id, guild_id, name, kind, chat_id, log_chat_id, emoji, emoji_id,
                  custom_emoji, react_new_messages, already_reported)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         )
         .bind(&preset.id)
         .bind(&preset.guild_id)
         .bind(&preset.name)
+        .bind(preset.kind.to_string())
         .bind(&preset.chat_id)
         .bind(&preset.log_chat_id)
         .bind(&preset.emoji)

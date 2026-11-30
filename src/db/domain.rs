@@ -82,12 +82,24 @@ pub struct User {
     pub is_moderator: bool,
 }
 
-/// An autoreport preset, scoped to a guild.
+/// What a preset does when it matches a message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Display, EnumString)]
+#[strum(serialize_all = "lowercase")]
+pub enum PresetKind {
+    /// React to new messages so users can report them.
+    #[default]
+    Report,
+    /// Only react to new messages (autoemote).
+    Emote,
+}
+
+/// An autoreport/autoemote preset, scoped to a guild.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AutoReportPreset {
     pub id: String,
     pub guild_id: String,
     pub name: String,
+    pub kind: PresetKind,
     pub chat_id: String,
     pub log_chat_id: String,
     pub emoji: String,
