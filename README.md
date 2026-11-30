@@ -19,7 +19,7 @@ Miyritsu is written in Rust:
 - [rust-i18n](https://github.com/longbridge/rust-i18n) for localization (en-US and pt-BR)
 
 ## ⚙️ Configuration
-Create a `.env` file in the project root:
+Create a `.env` file in the project root (see `.env.example`):
 
 ```env
 TOKEN=your_bot_token
@@ -65,7 +65,8 @@ Then attach with the VS Code `lldb` launch configuration (`.vscode/launch.json`)
 All extra documentation and guides are organized in our wiki. Access it from the repository's wiki tab.
 
 ## 🤝 Contributing
-By participating in this project you agree to abide by the
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, conventions and the checks
+CI runs. By participating in this project you agree to abide by the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Support
