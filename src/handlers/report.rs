@@ -1,0 +1,241 @@
+//! Autoreport report flow: an emoji reaction on a watched message opens a DM
+//! dialog asking for a reason, then posts a report embed in the log channel.
+
+use poise::serenity_prelude as serenity;
+use serenity::all::{ChannelId, CreateEmbed, CreateMessage, MessageId, UserId};
+use tracing::{debug, warn};
+
+use crate::{
+    db::domain::AutoReportPreset,
+    handlers::error::{BotErr, ErrorKind},
+    BotData,
+};
+
+/// Maximum length accepted for a free-text reason.
+pub const MAX_REASON_LEN: usize = 200;
+
+/// Everything needed to build a report embed.
+#[derive(Debug, Clone)]
+pub struct ReportData {
+    pub reported_user: String,
+    pub reporter: String,
+    pub message_link: String,
+    pub content: String,
+    pub reason: Option<String>,
+    pub attachment_url: Option<String>,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl ReportData {
+    /// Trim and clamp the reason to Discord's limit.
+    pub fn sanitized_reason(reason: Option<String>) -> Option<String> {
+        reason
+            .map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty())
+            .map(|text| {
+                if text.chars().count() > MAX_REASON_LEN {
+                    text.chars().take(MAX_REASON_LEN).collect()
+                } else {
+                    text
+                }
+            })
+    }
+}
+
+/// Build the embed posted in the preset's log channel.
+pub fn report_embed(data: &ReportData) -> CreateEmbed {
+    let description = if data.content.is_empty() {
+        format!(
+            "O usuário {} foi reportado por {}",
+            data.reported_user, data.reporter
+        )
+    } else {
+        data.content.clone()
+    };
+
+    let mut embed = CreateEmbed::new()
+        .title("Report")
+        .description(description)
+        .field("Reportado por", data.reporter.clone(), true)
+        .field("Mensagem", data.message_link.clone(), true)
+        .timestamp(data.created_at);
+
+    if let Some(reason) = &data.reason {
+        embed = embed.field("Motivo", reason.clone(), false);
+    }
+
+    if let Some(url) = &data.attachment_url {
+        embed = embed.image(url.clone());
+    }
+
+    embed
+}
+
+/// Prompt text sent in DM asking for the report reason.
+pub fn reason_prompt(reported_user: &str) -> String {
+    format!(
+        "Você está reportando o usuário **{reported_user}**, o que ele fez? \
+         (*máximo de {MAX_REASON_LEN} caracteres*)\n\n\
+         :loudspeaker: | *Caso tenha clicado sem querer ou não queira mais reportar, \
+         você pode ignorar esta mensagem.*"
+    )
+}
+
+/// Post the report to the preset's log channel.
+pub async fn post_report(
+    http: &serenity::Http,
+    preset: &AutoReportPreset,
+    data: &ReportData,
+) -> Result<(), BotErr> {
+    let log_channel = ChannelId::new(preset.log_chat_id.parse().map_err(|_| {
+        BotErr::new(
+            "invalid log channel id in preset",
+            ErrorKind::CorruptedFile,
+            crate::handlers::error::ErrorOrigin::Internal,
+        )
+    })?);
+
+    let embed = report_embed(data);
+    log_channel
+        .send_message(http, CreateMessage::new().embed(embed))
+        .await?;
+
+    Ok(())
+}
+
+/// Ask the reporter for a reason via DM.
+///
+/// Returns `None` when the user cannot be reached (DMs closed) — the report is
+/// still posted, just without a reason.
+pub async fn ask_reason(
+    http: &serenity::Http,
+    reporter: UserId,
+    reported_user: &str,
+) -> Option<String> {
+    let dm = match reporter.create_dm_channel(http).await {
+        Ok(channel) => channel,
+        Err(err) => {
+            debug!(%err, "could not open DM with reporter");
+            return None;
+        }
+    };
+
+    if let Err(err) = dm.id.say(http, reason_prompt(reported_user)).await {
+        debug!(%err, "could not send the reason prompt");
+        return None;
+    }
+
+    // Wait for the next DM from this user, with a timeout.
+    match wait_for_dm(http, dm.id, reporter).await {
+        Ok(Some(text)) => ReportData::sanitized_reason(Some(text)),
+        Ok(None) => None,
+        Err(err) => {
+            warn!(%err, "failed while waiting for the report reason");
+            None
+        }
+    }
+}
+
+/// Minimal DM waiter: polls the DM channel's recent messages for a message
+/// authored by the reporter after the prompt.
+async fn wait_for_dm(
+    http: &serenity::Http,
+    channel_id: ChannelId,
+    author: UserId,
+) -> Result<Option<String>, BotErr> {
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(300);
+    let mut last_seen: Option<MessageId> = None;
+
+    loop {
+        if tokio::time::Instant::now() >= deadline {
+            return Ok(None);
+        }
+
+        let messages = channel_id
+            .messages(http, serenity::GetMessages::new().limit(5))
+            .await?;
+        for message in messages {
+            if message.author.id != author {
+                continue;
+            }
+            if let Some(seen) = last_seen {
+                if message.id == seen {
+                    continue;
+                }
+            }
+            // Skip messages older than the waiter start on the first pass.
+            if last_seen.is_none() {
+                last_seen = Some(message.id);
+                continue;
+            }
+            return Ok(Some(message.content));
+        }
+
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+/// Handle a matched reaction: ask for a reason and post the report.
+pub async fn handle_report(
+    http: &serenity::Http,
+    preset: &AutoReportPreset,
+    reporter: UserId,
+    message_id: MessageId,
+    channel_id: ChannelId,
+) -> Result<(), BotErr> {
+    let message = channel_id.message(http, message_id).await?;
+    let reported_user = message.author.name.clone();
+    let reason = ask_reason(http, reporter, &reported_user).await;
+
+    let data = ReportData {
+        reported_user,
+        reporter: format!("<@{}>", reporter.get()),
+        message_link: message.link(),
+        content: message.content.clone(),
+        reason,
+        attachment_url: message.attachments.first().map(|a| a.url.clone()),
+        created_at: chrono::Utc::now(),
+    };
+
+    post_report(http, preset, &data).await
+}
+
+/// Convenience used by the event router.
+pub async fn handle_reaction(
+    http: &serenity::Http,
+    _data: &BotData,
+    preset: &AutoReportPreset,
+    reporter: UserId,
+    message_id: MessageId,
+    channel_id: ChannelId,
+) {
+    if let Err(err) = handle_report(http, preset, reporter, message_id, channel_id).await {
+        crate::handlers::log::report(Some(http), None, &err).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reason_is_trimmed_and_limited() {
+        assert_eq!(
+            ReportData::sanitized_reason(Some("  spam  ".into())),
+            Some("spam".into())
+        );
+        assert_eq!(ReportData::sanitized_reason(Some("   ".into())), None);
+        assert_eq!(ReportData::sanitized_reason(None), None);
+
+        let long = "x".repeat(MAX_REASON_LEN + 50);
+        let result = ReportData::sanitized_reason(Some(long)).unwrap();
+        assert_eq!(result.chars().count(), MAX_REASON_LEN);
+    }
+
+    #[test]
+    fn prompt_mentions_the_user_and_limit() {
+        let prompt = reason_prompt("someone");
+        assert!(prompt.contains("someone"));
+        assert!(prompt.contains(&MAX_REASON_LEN.to_string()));
+    }
+}
