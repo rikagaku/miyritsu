@@ -240,3 +240,118 @@ command.punishment.reason.ephemeral.name:
 command.punishment.reason.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
+
+command.autoreport.name:
+    en: "autoreport"
+    pt-BR: "reportar"
+command.autoreport.description:
+    en: "Manage autoreport presets."
+    pt-BR: "Gerencia presets de autoreport."
+command.autoreport.create.name:
+    en: "create"
+    pt-BR: "criar"
+command.autoreport.create.description:
+    en: "Create a preset."
+    pt-BR: "Cria um preset."
+command.autoreport.create.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoreport.create.name.description:
+    en: "Unique preset name."
+    pt-BR: "Nome único do preset."
+command.autoreport.create.chat.name:
+    en: "chat"
+    pt-BR: "chat"
+command.autoreport.create.chat.description:
+    en: "Channel to watch."
+    pt-BR: "Canal a vigiar."
+command.autoreport.create.log_chat.name:
+    en: "log-chat"
+    pt-BR: "chat-de-log"
+command.autoreport.create.log_chat.description:
+    en: "Channel to send reports to."
+    pt-BR: "Canal que recebe os reports."
+command.autoreport.create.emote.name:
+    en: "emote"
+    pt-BR: "emoji"
+command.autoreport.create.emote.description:
+    en: "Emoji users react with."
+    pt-BR: "Emoji usado para reportar."
+command.autoreport.create.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoreport.create.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoreport.edit.name:
+    en: "edit"
+    pt-BR: "editar"
+command.autoreport.edit.description:
+    en: "Edit a preset."
+    pt-BR: "Edita um preset."
+command.autoreport.edit.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoreport.edit.name.description:
+    en: "Preset to edit."
+    pt-BR: "Preset a editar."
+command.autoreport.edit.new_name.name:
+    en: "new-name"
+    pt-BR: "novo-nome"
+command.autoreport.edit.new_name.description:
+    en: "New name."
+    pt-BR: "Novo nome."
+command.autoreport.edit.chat.name:
+    en: "chat"
+    pt-BR: "chat"
+command.autoreport.edit.chat.description:
+    en: "New watched channel."
+    pt-BR: "Novo canal vigiado."
+command.autoreport.edit.log_chat.name:
+    en: "log-chat"
+    pt-BR: "chat-de-log"
+command.autoreport.edit.log_chat.description:
+    en: "New log channel."
+    pt-BR: "Novo canal de log."
+command.autoreport.edit.emote.name:
+    en: "emote"
+    pt-BR: "emoji"
+command.autoreport.edit.emote.description:
+    en: "New emoji."
+    pt-BR: "Novo emoji."
+command.autoreport.edit.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoreport.edit.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoreport.remove.name:
+    en: "remove"
+    pt-BR: "remover"
+command.autoreport.remove.description:
+    en: "Remove a preset."
+    pt-BR: "Remove um preset."
+command.autoreport.remove.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoreport.remove.name.description:
+    en: "Preset to remove."
+    pt-BR: "Preset a remover."
+command.autoreport.remove.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoreport.remove.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoreport.list.name:
+    en: "list"
+    pt-BR: "listar"
+command.autoreport.list.description:
+    en: "List all presets."
+    pt-BR: "Lista todos os presets."
+command.autoreport.list.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoreport.list.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
