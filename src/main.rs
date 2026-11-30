@@ -18,7 +18,7 @@ mod utils;
 pub struct BotData {
     pub repositories: db::repository::Repositories,
     pub developer_id: Option<serenity::UserId>,
-    pub permissions: std::sync::Arc<handlers::permission::PermissionsHandler>,
+    pub permissions: std::sync::Arc<std::sync::RwLock<handlers::permission::PermissionsHandler>>,
 }
 
 pub type Context<'a> = poise::Context<'a, BotData, BotErr>;
@@ -66,7 +66,7 @@ async fn main() {
         env::var("PERMISSIONS_FILE").unwrap_or_else(|_| "permissions.json".to_string());
     let permissions = handlers::permission::PermissionsHandler::load_from(&permissions_path)
         .expect("failed to load permissions.json");
-    let permissions = std::sync::Arc::new(permissions);
+    let permissions = std::sync::Arc::new(std::sync::RwLock::new(permissions));
     let check_permissions = permissions.clone();
 
     let get_commands = commands::get_commands();
@@ -97,7 +97,6 @@ async fn main() {
                         return Ok(true);
                     };
 
-                    let permissions = ctx.data().permissions.clone();
                     let is_admin = member
                         .permissions
                         .map(|p| p.administrator())
@@ -105,12 +104,17 @@ async fn main() {
                     let roles: Vec<String> =
                         member.roles.iter().map(|r| r.get().to_string()).collect();
 
-                    let allowed = permissions.is_allowed(
-                        &guild_id.get().to_string(),
-                        &ctx.command().name,
-                        &roles,
-                        is_admin,
-                    );
+                    // Scope the lock so the guard never crosses an await point.
+                    let allowed = {
+                        let permissions = ctx.data().permissions.clone();
+                        let permissions = permissions.read().unwrap_or_else(|e| e.into_inner());
+                        permissions.is_allowed(
+                            &guild_id.get().to_string(),
+                            &ctx.command().name,
+                            &roles,
+                            is_admin,
+                        )
+                    };
 
                     if !allowed {
                         let _ = ctx.say(t!("reply.permission.denied").to_string()).await;
@@ -148,9 +152,15 @@ async fn main() {
                         .ensure(&guild_id.get().to_string(), &names)
                         .await?;
                 }
-                check_permissions
-                    .sync(repositories.permissions.as_ref())
-                    .await?;
+                // Collect the sync work while holding the lock, then await.
+                let registry = {
+                    let guard = check_permissions.read().unwrap_or_else(|e| e.into_inner());
+                    guard.entries()
+                };
+                for (guild_id, names) in registry {
+                    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+                    repositories.permissions.ensure(&guild_id, &names).await?;
+                }
 
                 Ok(BotData {
                     repositories,
