@@ -19,11 +19,26 @@ use crate::handlers::error::{BotErr, ErrorKind};
 
 const SCHEMA: &str = include_str!("schema.sql");
 
+/// Ensure SQLx will create the database file when it does not exist.
+///
+/// `SqliteConnectOptions::default()` has `create_if_missing = false`, so a
+/// plain `sqlite://miyritsu.db` fails on first run. SQLite URIs accept a
+/// `mode=rwc` query parameter, which we append when the caller did not set one.
+fn ensure_create_if_missing(url: &str) -> String {
+    if url.contains("mode=") || url.contains(":memory:") {
+        return url.to_string();
+    }
+
+    let separator = if url.contains('?') { '&' } else { '?' };
+    format!("{url}{separator}mode=rwc")
+}
+
 /// Open the SQLite pool, apply PRAGMAs and create the schema.
 pub async fn connect(url: &str) -> Result<SqlitePool, BotErr> {
+    let url = ensure_create_if_missing(url);
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect(url)
+        .connect(&url)
         .await
         .map_err(|e| {
             BotErr::new(
@@ -493,5 +508,46 @@ impl PresetRepository for SqlitePresetRepository {
         .await?;
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod url_tests {
+    use super::ensure_create_if_missing;
+
+    #[test]
+    fn appends_mode_rwc_when_missing() {
+        assert_eq!(
+            ensure_create_if_missing("sqlite://miyritsu.db"),
+            "sqlite://miyritsu.db?mode=rwc"
+        );
+        assert_eq!(
+            ensure_create_if_missing("sqlite:///app/data/miyritsu.db"),
+            "sqlite:///app/data/miyritsu.db?mode=rwc"
+        );
+    }
+
+    #[test]
+    fn keeps_an_explicit_mode() {
+        assert_eq!(
+            ensure_create_if_missing("sqlite://db?mode=ro"),
+            "sqlite://db?mode=ro"
+        );
+    }
+
+    #[test]
+    fn appends_with_ampersand_when_query_exists() {
+        assert_eq!(
+            ensure_create_if_missing("sqlite://db?cache=shared"),
+            "sqlite://db?cache=shared&mode=rwc"
+        );
+    }
+
+    #[test]
+    fn leaves_in_memory_alone() {
+        assert_eq!(
+            ensure_create_if_missing("sqlite::memory:"),
+            "sqlite::memory:"
+        );
     }
 }
