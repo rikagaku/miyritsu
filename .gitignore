@@ -95,3 +95,5 @@ config/default/permissions.json
 
 # Personal tooling
 scripts/tmux-project.sh
+
+# Container build context kept small via .dockerignore

@@ -44,8 +44,13 @@ cargo fmt --all
 Or with containers:
 
 ```bash
-./scripts/dev        # starts the dev container and opens a shell
+./scripts/dev                              # dev container + shell
+docker compose --profile prod up -d --build   # production
 ```
+
+The production image is a multi-stage build (Rust builder → slim Debian
+runtime), runs as a non-root user, and keeps SQLite on a named volume
+(`miyritsu_data`). A healthcheck verifies the process is alive.
 
 ## 🛠️ Documentation
 All extra documentation and guides are organized in our wiki. Access it from the repository's wiki tab.
