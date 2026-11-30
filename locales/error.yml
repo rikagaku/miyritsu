@@ -51,3 +51,13 @@ reply.punishment.undone:
 reply.punishment.reason_updated:
     en: "Reason of case #{case} updated."
     pt-BR: "Motivo do caso #{case} atualizado."
+
+reply.autoreport.created:
+    en: "Preset `{name}` created."
+    pt-BR: "Preset `{name}` criado."
+reply.autoreport.updated:
+    en: "Preset `{name}` updated."
+    pt-BR: "Preset `{name}` atualizado."
+reply.autoreport.removed:
+    en: "Preset `{name}` removed."
+    pt-BR: "Preset `{name}` removido."

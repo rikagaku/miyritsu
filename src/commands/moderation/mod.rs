@@ -1,3 +1,4 @@
+pub mod autoreport;
 pub mod ban;
 pub mod case;
 pub mod kick;
