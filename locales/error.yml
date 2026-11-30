@@ -61,3 +61,7 @@ reply.autoreport.updated:
 reply.autoreport.removed:
     en: "Preset `{name}` removed."
     pt-BR: "Preset `{name}` removido."
+
+reply.config.command_permissions:
+    en: "Permissions of `{command}` are now {allowed}."
+    pt-BR: "As permissões de `{command}` agora são {allowed}."
