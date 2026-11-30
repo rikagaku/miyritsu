@@ -1,4 +1,3 @@
-pub mod command;
 pub mod error;
 pub mod error_hook;
 pub mod event;
