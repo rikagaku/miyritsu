@@ -355,3 +355,34 @@ command.autoreport.list.ephemeral.name:
 command.autoreport.list.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
+
+command.config.name:
+    en: "config"
+    pt-BR: "config"
+command.config.description:
+    en: "Change bot settings."
+    pt-BR: "Altere as configurações do bot."
+command.config.command_permissions.name:
+    en: "command-permissions"
+    pt-BR: "permissões-de-comando"
+command.config.command_permissions.description:
+    en: "Change which roles may run a command."
+    pt-BR: "Altera quais papéis podem usar um comando."
+command.config.command_permissions.command.name:
+    en: "command"
+    pt-BR: "comando"
+command.config.command_permissions.command.description:
+    en: "Command name."
+    pt-BR: "Nome do comando."
+command.config.command_permissions.allow_list.name:
+    en: "allow-list"
+    pt-BR: "lista-permitida"
+command.config.command_permissions.allow_list.description:
+    en: "private, public, or comma-separated role ids."
+    pt-BR: "private, public ou ids de papéis separados por vírgula."
+command.config.command_permissions.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.config.command_permissions.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
