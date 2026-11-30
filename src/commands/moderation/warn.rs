@@ -8,6 +8,7 @@ use crate::{
     BotData,
 };
 
+/// Record a warning case. Returns the case number.
 pub async fn action(
     ctx: Context<'_, BotData, BotErr>,
     guild_id: GuildId,

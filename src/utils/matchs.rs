@@ -6,6 +6,7 @@ use crate::{
     BotData,
 };
 
+/// Defer the reply, ephemeral by default.
 pub async fn ephemeral(
     ctx: &Context<'_, BotData, BotErr>,
     ephemeral: Option<bool>,
@@ -19,6 +20,7 @@ pub async fn ephemeral(
     Ok(())
 }
 
+/// Return the guild id or a localized user error.
 pub async fn required_guild_id(
     ctx: &Context<'_, BotData, BotErr>,
     error_msg: &str,

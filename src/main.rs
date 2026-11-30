@@ -15,12 +15,14 @@ mod handlers;
 mod tests;
 mod utils;
 
+/// Shared state handed to every command and event handler.
 pub struct BotData {
     pub repositories: db::repository::Repositories,
     pub developer_id: Option<serenity::UserId>,
     pub permissions: std::sync::Arc<std::sync::RwLock<handlers::permission::PermissionsHandler>>,
 }
 
+/// Convenience alias for poise's command context.
 pub type Context<'a> = poise::Context<'a, BotData, BotErr>;
 
 rust_i18n::i18n!();
