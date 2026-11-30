@@ -357,6 +357,25 @@ impl CommandPermissionRepository for SqliteCommandPermissionRepository {
             })
             .collect())
     }
+
+    async fn set_allowed(
+        &self,
+        guild_id: &str,
+        command_name: &str,
+        allowed: &str,
+    ) -> Result<(), BotErr> {
+        sqlx::query(
+            "UPDATE command_permissions SET allowed = ?3
+             WHERE guild_id = ?1 AND command_name = ?2",
+        )
+        .bind(guild_id)
+        .bind(command_name)
+        .bind(allowed)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
 }
 
 fn row_to_preset(row: &sqlx::sqlite::SqliteRow) -> AutoReportPreset {

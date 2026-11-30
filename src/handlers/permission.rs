@@ -2,10 +2,7 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use crate::{
-    db::repository::CommandPermissionRepository,
-    handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin},
-};
+use crate::handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin};
 
 /// `permissions.json` root: guild id -> guild config.
 pub type PermissionsFile = HashMap<String, GuildConfig>;
@@ -130,13 +127,72 @@ impl PermissionsHandler {
         }
     }
 
-    /// Sync every guild/command from the file into the database (idempotent).
-    pub async fn sync(&self, repository: &dyn CommandPermissionRepository) -> Result<(), BotErr> {
-        for (guild_id, guild) in &self.file {
-            let names: Vec<&str> = guild.commands.keys().map(String::as_str).collect();
-            repository.ensure(guild_id, &names).await?;
-        }
+    /// Snapshot of `(guild_id, command names)` for boot-time sync.
+    ///
+    /// Returns owned data so callers never hold a lock across an await.
+    pub fn entries(&self) -> Vec<(String, Vec<String>)> {
+        self.file
+            .iter()
+            .map(|(guild_id, guild)| (guild_id.clone(), guild.commands.keys().cloned().collect()))
+            .collect()
+    }
+
+    /// Apply an `allowed` change to the in-memory table so it takes effect
+    /// immediately, without a restart.
+    ///
+    /// Accepts the storage form: `public`, `private`, or comma-separated role ids.
+    pub fn set_allowed(
+        &mut self,
+        guild_id: &str,
+        command_name: &str,
+        allowed: &str,
+    ) -> Result<(), BotErr> {
+        let parsed = parse_stored_allowed(allowed)?;
+
+        let guild = self
+            .file
+            .entry(guild_id.to_string())
+            .or_insert(GuildConfig {
+                name: String::new(),
+                commands: HashMap::new(),
+            });
+
+        guild
+            .commands
+            .entry(command_name.to_string())
+            .or_insert_with(|| CommandConfig {
+                roles: CommandRoles::default(),
+            })
+            .roles
+            .allowed = parsed;
+
         Ok(())
+    }
+}
+
+/// Parse the storage representation back into an `Allowed` value.
+pub fn parse_stored_allowed(value: &str) -> Result<Allowed, BotErr> {
+    match value {
+        "public" => Ok(Allowed::Keyword(Keyword::Public)),
+        "private" => Ok(Allowed::Keyword(Keyword::Private)),
+        roles => {
+            let list: Vec<String> = roles
+                .split(',')
+                .map(str::trim)
+                .filter(|r| !r.is_empty())
+                .map(str::to_string)
+                .collect();
+
+            if list.is_empty() {
+                return Err(BotError::new(
+                    "empty allowed value",
+                    ErrorKind::InvalidValue,
+                    ErrorOrigin::User,
+                ));
+            }
+
+            Ok(Allowed::Roles(list))
+        }
     }
 }
 
