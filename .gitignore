@@ -89,3 +89,9 @@ config/default/permissions.json
 
 /target
 /src/prisma.rs
+# Local agent/tooling state
+.commandcode/
+.zsh_history
+
+# Personal tooling
+scripts/tmux-project.sh
