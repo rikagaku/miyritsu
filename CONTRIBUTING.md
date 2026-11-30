@@ -1,0 +1,109 @@
+# Contributing to Miyritsu
+
+Thanks for taking the time to contribute! This guide covers how to get the
+project running, the conventions we follow, and what we expect from a merge
+request.
+
+By participating you agree to our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Prerequisites
+
+- Rust (stable, **>= 1.94** — `sqlx 0.9` requires it)
+- `pkg-config`, OpenSSL headers, and SQLite headers
+  (`libssl-dev` and `libsqlite3-dev` on Debian/Ubuntu)
+- Optional: Docker for the container workflow
+
+## Getting started
+
+```bash
+git clone <repository-url>
+cd miyritsu
+
+cp .env.example .env   # fill in TOKEN, CLIENT_ID and the optional values
+cargo build
+cargo test
+```
+
+Environment variables:
+
+| Variable           | Required | Description                                   |
+| ------------------ | -------- | --------------------------------------------- |
+| `TOKEN`            | yes      | Discord bot token                             |
+| `CLIENT_ID`        | yes      | Application id                                |
+| `GUILD_ID`         | no       | Registers commands in this guild (dev)        |
+| `DEVELOPER_ID`     | no       | Receives error reports via DM                 |
+| `DATABASE_URL`     | no       | Defaults to `sqlite://miyritsu.db`            |
+| `PERMISSIONS_FILE` | no       | Defaults to `permissions.json`                |
+
+## Project layout
+
+```
+src/
+  commands/     slash commands, grouped by area (moderation, conf, util)
+  db/           domain types, repository traits, SQLite adapter, schema
+  handlers/     cross-cutting behavior: errors, logging, permissions,
+                events, presets, reports, punishment service
+  utils/        small helpers (duration parsing, filters, matches)
+  tests/        integration tests
+locales/        translations (en-US, pt-BR)
+```
+
+The important rule: **handlers and commands depend on the repository traits in
+`src/db/repository.rs`, never on SQL directly.** All queries live in
+`src/db/sqlite.rs`. That is what keeps another database backend swappable.
+
+## Before opening a merge request
+
+Run the same checks CI runs:
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test --all-targets
+```
+
+Everything must pass. `clippy` is treated as an error gate, not a suggestion.
+
+## Branching and merge requests
+
+- Branch from `develop`, never from `master`.
+- Name branches `feature/<issue>-<short-description>` (or `fix/`, `docs/`).
+- Target `develop` with your merge request.
+- Keep merge requests focused: one issue per merge request when possible.
+- Reference the issue in the description (`Resolves #123`).
+
+`master` is protected: it only accepts merges from maintainers.
+
+## Commit messages
+
+We use [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(<scope>): <short summary>
+
+<optional body explaining why>
+
+Resolves #123
+```
+
+Common types: `feat`, `fix`, `refactor`, `docs`, `build`, `chore`, `test`, `ci`.
+
+- Write the summary in the imperative mood ("add", not "added").
+- Put the affected area in the scope when it helps: `feat(rust): ...`,
+  `ci: ...`, `docs: ...`.
+- Reference the issue in the body.
+
+## Code conventions
+
+- Prefer explicit error handling: return `BotErr` from fallible functions;
+  never `unwrap()` on user input, filesystem, or network results.
+- Always localize user-facing strings (`locales/*.yml`, en-US and pt-BR).
+  Command descriptions must fit Discord's 100-character limit.
+- Document public items with `///` doc comments — `cargo doc` must stay clean.
+- Add tests for behavior you introduce; unit tests live next to the code,
+  integration tests in `src/tests/`.
+
+## Reporting bugs and requesting features
+
+Use the issue templates. For security problems, follow [SECURITY.md](SECURITY.md)
+— do not open a public issue.
