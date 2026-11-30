@@ -66,3 +66,53 @@ async fn undo_and_edit_reason_work() {
     assert!(stored.undone);
     assert_eq!(stored.reason, "updated");
 }
+
+#[tokio::test]
+async fn ensuring_permissions_for_an_unknown_guild_creates_the_guild() {
+    // Regression: command_permissions has an FK to guilds, so boot sync
+    // failed with "FOREIGN KEY constraint failed" for guilds that had not
+    // been registered yet.
+    use crate::db::repository::CommandPermissionRepository;
+    use crate::db::sqlite::SqliteCommandPermissionRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let permissions = SqliteCommandPermissionRepository::new(pool.clone());
+
+    permissions
+        .ensure("g-unknown", &["kick", "ban"])
+        .await
+        .expect("ensure must create the guild first");
+
+    let entries = permissions.list("g-unknown").await.unwrap();
+    assert_eq!(entries.len(), 2);
+}
+
+#[tokio::test]
+async fn creating_a_preset_for_an_unknown_guild_creates_the_guild() {
+    // Regression: auto_report_presets also references guilds.
+    use crate::db::domain::{AutoReportPreset, PresetKind};
+    use crate::db::repository::PresetRepository;
+    use crate::db::sqlite::SqlitePresetRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let presets = SqlitePresetRepository::new(pool.clone());
+
+    presets
+        .create(AutoReportPreset {
+            id: "p1".into(),
+            guild_id: "g-unknown".into(),
+            name: "test".into(),
+            kind: PresetKind::Report,
+            chat_id: "1".into(),
+            log_chat_id: "2".into(),
+            emoji: "⭐".into(),
+            emoji_id: None,
+            custom_emoji: false,
+            react_new_messages: true,
+            already_reported: vec![],
+        })
+        .await
+        .expect("create must ensure the guild first");
+
+    assert_eq!(presets.list("g-unknown").await.unwrap().len(), 1);
+}

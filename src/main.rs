@@ -148,11 +148,10 @@ async fn main() {
 
                 // Make sure every command has a permission entry for the guild.
                 if let Some(guild_id) = development_guild {
+                    let guild = guild_id.to_string();
+                    repositories.guilds.upsert(&guild, "").await?;
                     let names: Vec<&str> = command_names.iter().map(String::as_str).collect();
-                    repositories
-                        .permissions
-                        .ensure(&guild_id.get().to_string(), &names)
-                        .await?;
+                    repositories.permissions.ensure(&guild, &names).await?;
                 }
                 // Collect the sync work while holding the lock, then await.
                 let registry = {
@@ -160,6 +159,7 @@ async fn main() {
                     guard.entries()
                 };
                 for (guild_id, names) in registry {
+                    repositories.guilds.upsert(&guild_id, "").await?;
                     let names: Vec<&str> = names.iter().map(String::as_str).collect();
                     repositories.permissions.ensure(&guild_id, &names).await?;
                 }
