@@ -64,5 +64,9 @@ Then attach with the VS Code `lldb` launch configuration (`.vscode/launch.json`)
 ## 🛠️ Documentation
 All extra documentation and guides are organized in our wiki. Access it from the repository's wiki tab.
 
+## 🤝 Contributing
+By participating in this project you agree to abide by the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Support
 Rikagaku has a Discord server, [click here](https://discord.gg/XqAakRawbA)!
