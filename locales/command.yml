@@ -386,3 +386,106 @@ command.config.command_permissions.ephemeral.name:
 command.config.command_permissions.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
+
+command.autoemote.name:
+    en: "autoemote"
+    pt-BR: "autoemoji"
+command.autoemote.description:
+    en: "Manage autoemote presets."
+    pt-BR: "Gerencia presets de autoemoji."
+command.autoemote.create.name:
+    en: "create"
+    pt-BR: "criar"
+command.autoemote.create.description:
+    en: "Create a preset."
+    pt-BR: "Cria um preset."
+command.autoemote.create.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoemote.create.name.description:
+    en: "Unique preset name."
+    pt-BR: "Nome único do preset."
+command.autoemote.create.chat.name:
+    en: "chat"
+    pt-BR: "chat"
+command.autoemote.create.chat.description:
+    en: "Channel to react in."
+    pt-BR: "Canal onde reagir."
+command.autoemote.create.emote.name:
+    en: "emote"
+    pt-BR: "emoji"
+command.autoemote.create.emote.description:
+    en: "Emoji to react with."
+    pt-BR: "Emoji usado para reagir."
+command.autoemote.create.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoemote.create.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoemote.edit.name:
+    en: "edit"
+    pt-BR: "editar"
+command.autoemote.edit.description:
+    en: "Edit a preset."
+    pt-BR: "Edita um preset."
+command.autoemote.edit.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoemote.edit.name.description:
+    en: "Preset to edit."
+    pt-BR: "Preset a editar."
+command.autoemote.edit.new_name.name:
+    en: "new-name"
+    pt-BR: "novo-nome"
+command.autoemote.edit.new_name.description:
+    en: "New name."
+    pt-BR: "Novo nome."
+command.autoemote.edit.chat.name:
+    en: "chat"
+    pt-BR: "chat"
+command.autoemote.edit.chat.description:
+    en: "New channel."
+    pt-BR: "Novo canal."
+command.autoemote.edit.emote.name:
+    en: "emote"
+    pt-BR: "emoji"
+command.autoemote.edit.emote.description:
+    en: "New emoji."
+    pt-BR: "Novo emoji."
+command.autoemote.edit.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoemote.edit.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoemote.remove.name:
+    en: "remove"
+    pt-BR: "remover"
+command.autoemote.remove.description:
+    en: "Remove a preset."
+    pt-BR: "Remove um preset."
+command.autoemote.remove.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoemote.remove.name.description:
+    en: "Preset to remove."
+    pt-BR: "Preset a remover."
+command.autoemote.remove.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoemote.remove.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoemote.list.name:
+    en: "list"
+    pt-BR: "listar"
+command.autoemote.list.description:
+    en: "List all presets."
+    pt-BR: "Lista todos os presets."
+command.autoemote.list.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoemote.list.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"

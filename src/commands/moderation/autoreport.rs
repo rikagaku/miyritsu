@@ -2,6 +2,7 @@ use poise::serenity_prelude as serenity;
 use serenity::all::{ChannelId, GuildId};
 
 use crate::{
+    db::domain::PresetKind,
     handlers::{
         error::{BotErr, ErrorKind},
         preset::{NewPreset, PresetEdit, PresetHandler},
@@ -74,6 +75,7 @@ pub async fn create(
 
     let preset = handler
         .create(NewPreset {
+            kind: PresetKind::Report,
             name,
             chat_id: channel_id(chat.id),
             log_chat_id: channel_id(log_chat.id),

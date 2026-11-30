@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS auto_report_presets (
     id                 TEXT PRIMARY KEY,
     guild_id           TEXT NOT NULL,
     name               TEXT NOT NULL,
+    kind               TEXT NOT NULL DEFAULT 'report', -- 'report' | 'emote'
     chat_id            TEXT NOT NULL,
     log_chat_id        TEXT NOT NULL,
     emoji              TEXT NOT NULL,
