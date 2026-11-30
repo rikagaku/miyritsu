@@ -75,3 +75,10 @@ reply.autoemote.updated:
 reply.autoemote.removed:
     en: "Autoemote preset `{name}` removed."
     pt-BR: "Preset de autoemote `{name}` removido."
+
+reply.movecontent.canceled:
+    en: "Move canceled."
+    pt-BR: "Movimentação cancelada."
+reply.movecontent.done:
+    en: "Done: {files} file(s) moved, {skipped} message(s) without files, {failures} failure(s)."
+    pt-BR: "Concluído: {files} arquivo(s) movido(s), {skipped} mensagem(ns) sem arquivos, {failures} falha(s)."
