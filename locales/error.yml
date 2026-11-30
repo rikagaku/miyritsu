@@ -65,3 +65,13 @@ reply.autoreport.removed:
 reply.config.command_permissions:
     en: "Permissions of `{command}` are now {allowed}."
     pt-BR: "As permissões de `{command}` agora são {allowed}."
+
+reply.autoemote.created:
+    en: "Autoemote preset `{name}` created."
+    pt-BR: "Preset de autoemote `{name}` criado."
+reply.autoemote.updated:
+    en: "Autoemote preset `{name}` updated."
+    pt-BR: "Preset de autoemote `{name}` atualizado."
+reply.autoemote.removed:
+    en: "Autoemote preset `{name}` removed."
+    pt-BR: "Preset de autoemote `{name}` removido."

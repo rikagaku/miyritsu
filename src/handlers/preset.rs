@@ -5,7 +5,7 @@
 //! repository layer.
 
 use crate::{
-    db::domain::AutoReportPreset,
+    db::domain::{AutoReportPreset, PresetKind},
     db::repository::PresetRepository,
     handlers::error::{BotErr, ErrorKind},
 };
@@ -13,6 +13,7 @@ use crate::{
 /// Validated preset input coming from a slash command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewPreset {
+    pub kind: PresetKind,
     pub name: String,
     pub chat_id: String,
     pub log_chat_id: String,
@@ -82,6 +83,17 @@ impl PresetHandler {
             .find(|preset| preset.name == name))
     }
 
+    /// Presets of a given kind (report or emote).
+    pub async fn list_kind(&self, kind: PresetKind) -> Result<Vec<AutoReportPreset>, BotErr> {
+        Ok(self
+            .repository
+            .list(&self.guild_id)
+            .await?
+            .into_iter()
+            .filter(|preset| preset.kind == kind)
+            .collect())
+    }
+
     pub async fn create(&self, new: NewPreset) -> Result<AutoReportPreset, BotErr> {
         validate_name(&new.name)?;
 
@@ -103,6 +115,7 @@ impl PresetHandler {
             id: uuid::Uuid::new_v4().to_string(),
             guild_id: self.guild_id.clone(),
             name: new.name,
+            kind: new.kind,
             chat_id: new.chat_id,
             log_chat_id: new.log_chat_id,
             emoji: new.emoji,
