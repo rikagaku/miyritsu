@@ -8,12 +8,15 @@ stages:
   - build
 
 default:
-  image: rust:1.83-slim
+  # sqlx 0.9 declares rust-version = 1.94, so the toolchain must be >= 1.94.
+  image: rust:1.99-slim
   # Jobs only run on runners that carry the `rust` tag.
   tags:
     - rust
   before_script:
-    - apt-get update -qq && apt-get install -y -qq pkg-config libssl-dev git > /dev/null
+    # libsqlite3-dev is required by libsqlite3-sys (SQLite backend).
+    - apt-get update -qq
+    - apt-get install -y -qq pkg-config libssl-dev libsqlite3-dev git > /dev/null
     - rustc --version && cargo --version
   cache:
     key:
