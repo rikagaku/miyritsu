@@ -12,5 +12,7 @@ pub fn get_commands() -> Vec<poise::Command<BotData, crate::handlers::error::Bot
         moderation::ban::ban(),
         moderation::mute::mute(),
         moderation::warn::warn(),
+        moderation::case::case(),
+        moderation::case::punishment(),
     ]
 }
