@@ -13,6 +13,7 @@ use crate::{
     utils, Context,
 };
 
+/// Record a preventive mute case.
 #[allow(dead_code)] // used by tests and the upcoming mute/ban commands
 pub async fn action(
     ctx: Context<'_>,
@@ -36,6 +37,7 @@ pub async fn action(
     Ok(())
 }
 
+/// Apply a temporary preventive timeout to a user.
 #[command(
     prefix_command,
     slash_command,

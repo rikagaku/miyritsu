@@ -4,8 +4,10 @@ use strum::IntoEnumIterator;
 // Implement internationalization
 type Commands = Vec<poise::Command<BotData, crate::handlers::error::BotErr>>;
 
+/// Applies localization to poise commands.
 pub struct I18nHandler;
 impl I18nHandler {
+    /// Fill name/description localizations from `locales/`.
     pub fn internationalize_slash(commands: Commands) -> Commands {
         let mut new_commands = vec![];
 

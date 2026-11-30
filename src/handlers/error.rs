@@ -80,6 +80,7 @@ pub struct BotError {
 }
 
 impl BotError {
+    /// Build an error with an explicit origin.
     pub fn new(message: impl Into<String>, kind: ErrorKind, origin: ErrorOrigin) -> Self {
         Self {
             message: message.into(),
@@ -94,15 +95,18 @@ impl BotError {
         Self::new(message, kind, ErrorOrigin::User)
     }
 
+    /// An error caused by our own code.
     pub fn internal(message: impl Into<String>, kind: ErrorKind) -> Self {
         Self::new(message, kind, ErrorOrigin::Internal)
     }
 
+    /// Attach the underlying error for logging.
     pub fn with_source(mut self, source: impl std::error::Error + Send + Sync + 'static) -> Self {
         self.source = Some(Box::new(source));
         self
     }
 
+    /// Whether the error should be shown to the user as-is.
     pub fn is_user_error(&self) -> bool {
         matches!(self.origin, ErrorOrigin::User)
     }
