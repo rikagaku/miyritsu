@@ -81,12 +81,29 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
         return;
     };
 
+    // Resolve the full preset so we can post the report to its log channel.
+    let Some(preset_data) = presets
+        .into_iter()
+        .find(|p| p.guild_id == preset.guild_id && p.name == preset.preset_name)
+    else {
+        return;
+    };
+
     debug!(
         channel = %event.channel_id,
         reporter = %event.user_id,
         preset = %preset.preset_name,
         "reaction matched an autoreport preset"
     );
+
+    // Already reported messages are ignored to avoid duplicate cases.
+    if preset_data
+        .already_reported
+        .iter()
+        .any(|id| *id == event.message_id.get().to_string())
+    {
+        return;
+    }
 
     // Record the report so the same message is not reported twice.
     if let Err(err) = data
@@ -101,6 +118,16 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
     {
         report(ctx, data, err).await;
     }
+
+    crate::handlers::report::handle_reaction(
+        &ctx.http,
+        data,
+        &preset_data,
+        event.user_id,
+        event.message_id,
+        event.channel_id,
+    )
+    .await;
 }
 
 async fn report(ctx: &serenity::Context, data: &BotData, err: BotErr) {
