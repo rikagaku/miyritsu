@@ -4,45 +4,153 @@ use strum::IntoEnumIterator;
 // Implement internationalization
 type Commands = Vec<poise::Command<BotData, crate::handlers::error::BotErr>>;
 
+/// Discord's rule for command/option names: 1-32 chars, no spaces.
+fn is_valid_localized_name(value: &str) -> bool {
+    !value.is_empty()
+        && value.chars().count() <= 32
+        && value
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+}
+
+/// Resolve a translation key, returning `None` when it is missing.
+///
+/// `t!` yields the key itself when a translation is absent, which must
+/// never be sent to Discord (it fails name validation).
+fn lookup(key: &str, locale: &str) -> Option<String> {
+    let value = t!(key, locale = locale).to_string();
+    if value == key || value.is_empty() {
+        None
+    } else {
+        Some(value)
+    }
+}
+
 /// Applies localization to poise commands.
 pub struct I18nHandler;
 impl I18nHandler {
     /// Fill name/description localizations from `locales/`.
+    ///
+    /// Entries that are missing or would be rejected by Discord (invalid
+    /// characters or length) are skipped, leaving the default in place.
     pub fn internationalize_slash(commands: Commands) -> Commands {
         let mut new_commands = vec![];
 
         for mut command in commands {
-            for locale in enums::SupportedLocales::iter() {
-                let name_locale_index = format!("command.{}.name", command.name);
-                let description_locale_index = format!("command.{}.description", command.name);
+            let top_level = command.name.clone();
+            Self::localize(&mut command, &top_level);
 
-                command
-                    .name_localizations
-                    .insert(locale.to_string(), t!(name_locale_index).into());
-
-                command
-                    .description_localizations
-                    .insert(locale.to_string(), t!(description_locale_index).into());
-
-                for param in command.parameters.iter_mut() {
-                    let param_name_locale_index =
-                        format!("command.{}.{}.name", command.name, param.name);
-                    let param_description_locale_index =
-                        format!("command.{}.{}.description", command.name, param.name);
-
-                    param
-                        .name_localizations
-                        .insert(locale.to_string(), t!(param_name_locale_index).into());
-                    param.description_localizations.insert(
-                        locale.to_string(),
-                        t!(param_description_locale_index).into(),
-                    );
-                }
+            // Subcommands use their own prefix: `command.<parent>.<sub>.name`.
+            for sub in command.subcommands.iter_mut() {
+                let prefix = format!("{}.{}", command.name, sub.name);
+                Self::localize(sub, &prefix);
             }
 
             new_commands.push(command);
         }
 
         new_commands
+    }
+
+    /// Apply name/description/parameter localizations for one command level.
+    fn localize(
+        command: &mut poise::Command<BotData, crate::handlers::error::BotErr>,
+        key_prefix: &str,
+    ) {
+        for locale in enums::SupportedLocales::iter() {
+            let locale = locale.to_string();
+
+            if let Some(name) = lookup(&format!("command.{key_prefix}.name"), &locale) {
+                if is_valid_localized_name(&name) {
+                    command.name_localizations.insert(locale.clone(), name);
+                }
+            }
+
+            if let Some(description) = lookup(&format!("command.{key_prefix}.description"), &locale)
+            {
+                command
+                    .description_localizations
+                    .insert(locale.clone(), description);
+            }
+
+            for param in command.parameters.iter_mut() {
+                let param_key = format!("command.{key_prefix}.{}", param.name);
+
+                if let Some(name) = lookup(&format!("{param_key}.name"), &locale) {
+                    if is_valid_localized_name(&name) {
+                        param.name_localizations.insert(locale.clone(), name);
+                    }
+                }
+
+                if let Some(description) = lookup(&format!("{param_key}.description"), &locale) {
+                    param
+                        .description_localizations
+                        .insert(locale.clone(), description);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn commands() -> Commands {
+        crate::commands::get_commands()
+    }
+
+    #[test]
+    fn locale_files_are_loaded() {
+        let locales = rust_i18n::available_locales!();
+        assert!(locales.contains(&"en"));
+        assert!(locales.contains(&"pt-BR"));
+    }
+
+    #[test]
+    fn every_localized_name_is_discord_valid() {
+        for command in I18nHandler::internationalize_slash(commands()) {
+            for (locale, name) in &command.name_localizations {
+                assert!(
+                    is_valid_localized_name(name),
+                    "invalid localized name for `{}` [{}]: {:?}",
+                    command.name,
+                    locale,
+                    name
+                );
+            }
+            for sub in &command.subcommands {
+                for (locale, name) in &sub.name_localizations {
+                    assert!(
+                        is_valid_localized_name(name),
+                        "invalid localized subcommand name for `{}.{}` [{}]: {:?}",
+                        command.name,
+                        sub.name,
+                        locale,
+                        name
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn translations_actually_resolve() {
+        assert_eq!(
+            lookup("command.kick.name", "pt-BR").as_deref(),
+            Some("remover")
+        );
+        // A missing key must not resolve to itself.
+        assert_eq!(lookup("command.does_not_exist.name", "en"), None);
+    }
+
+    #[test]
+    fn invalid_names_are_rejected() {
+        assert!(is_valid_localized_name("kick"));
+        assert!(is_valid_localized_name("ação"));
+        assert!(!is_valid_localized_name("command.kick.name"));
+        assert!(!is_valid_localized_name("with space"));
+        assert!(!is_valid_localized_name(&"a".repeat(33)));
+        assert!(!is_valid_localized_name(""));
     }
 }
