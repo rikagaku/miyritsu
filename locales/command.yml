@@ -1,3 +1,5 @@
+_version: 2
+
 # Creating a new command:
 #
 # command.<name>.name:
