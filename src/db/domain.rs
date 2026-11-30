@@ -18,6 +18,20 @@ pub enum PunishmentType {
     Unban,
 }
 
+impl PunishmentType {
+    /// The inverse punishment, or `None` if this is already an undo of
+    /// another case (an undo of an undo makes no sense).
+    pub fn undo(self) -> Option<Self> {
+        match self {
+            Self::Kick => Some(Self::Unkick),
+            Self::Warn => Some(Self::Unwarn),
+            Self::Mute => Some(Self::Unmute),
+            Self::Ban => Some(Self::Unban),
+            _ => None,
+        }
+    }
+}
+
 /// A single moderation case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Punishment {

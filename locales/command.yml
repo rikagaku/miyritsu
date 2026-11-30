@@ -142,3 +142,101 @@ command.warn.ephemeral.name:
 command.warn.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
+
+command.case.name:
+    en: "case"
+    pt-BR: "caso"
+command.case.description:
+    en: "Show the details of a case."
+    pt-BR: "Mostra os detalhes de um caso."
+command.case.case_number.name:
+    en: "case"
+    pt-BR: "caso"
+command.case.case_number.description:
+    en: "Which case number?"
+    pt-BR: "Qual o número do caso?"
+command.case.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.case.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.punishment.name:
+    en: "punishment"
+    pt-BR: "punição"
+command.punishment.description:
+    en: "Manage punishments."
+    pt-BR: "Gerencia punições."
+command.punishment.list.name:
+    en: "list"
+    pt-BR: "listar"
+command.punishment.list.description:
+    en: "List a user's cases."
+    pt-BR: "Lista os casos de um usuário."
+command.punishment.list.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.punishment.list.user.description:
+    en: "Whose cases to list?"
+    pt-BR: "De quem listar os casos?"
+command.punishment.list.page.name:
+    en: "page"
+    pt-BR: "página"
+command.punishment.list.page.description:
+    en: "Page number."
+    pt-BR: "Número da página."
+command.punishment.list.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.punishment.list.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.punishment.undo.name:
+    en: "undo"
+    pt-BR: "revogar"
+command.punishment.undo.description:
+    en: "Undo a case."
+    pt-BR: "Revoga um caso."
+command.punishment.undo.case_number.name:
+    en: "case"
+    pt-BR: "caso"
+command.punishment.undo.case_number.description:
+    en: "Case number to undo."
+    pt-BR: "Número do caso a revogar."
+command.punishment.undo.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.punishment.undo.reason.description:
+    en: "Why are you undoing it?"
+    pt-BR: "Por que está revogando?"
+command.punishment.undo.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.punishment.undo.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.punishment.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.punishment.reason.description:
+    en: "Change a case's reason."
+    pt-BR: "Altera o motivo de um caso."
+command.punishment.reason.case_number.name:
+    en: "case"
+    pt-BR: "caso"
+command.punishment.reason.case_number.description:
+    en: "Case number."
+    pt-BR: "Número do caso."
+command.punishment.reason.new_reason.name:
+    en: "new-reason"
+    pt-BR: "novo-motivo"
+command.punishment.reason.new_reason.description:
+    en: "New reason."
+    pt-BR: "Novo motivo."
+command.punishment.reason.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.punishment.reason.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
