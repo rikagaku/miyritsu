@@ -54,12 +54,14 @@ pub fn validate_name(name: &str) -> Result<(), BotErr> {
     Ok(())
 }
 
+/// Validates and manages autonreport/autoemote presets.
 pub struct PresetHandler {
     repository: std::sync::Arc<dyn PresetRepository>,
     guild_id: String,
 }
 
 impl PresetHandler {
+    /// Build a handler scoped to a guild.
     pub fn new(
         repository: std::sync::Arc<dyn PresetRepository>,
         guild_id: impl Into<String>,
@@ -70,10 +72,12 @@ impl PresetHandler {
         }
     }
 
+    /// All presets in the guild.
     pub async fn list(&self) -> Result<Vec<AutoReportPreset>, BotErr> {
         self.repository.list(&self.guild_id).await
     }
 
+    /// A single preset by name.
     pub async fn find(&self, name: &str) -> Result<Option<AutoReportPreset>, BotErr> {
         Ok(self
             .repository
@@ -94,6 +98,7 @@ impl PresetHandler {
             .collect())
     }
 
+    /// Validate and persist a new preset.
     pub async fn create(&self, new: NewPreset) -> Result<AutoReportPreset, BotErr> {
         validate_name(&new.name)?;
 
@@ -128,6 +133,7 @@ impl PresetHandler {
         self.repository.create(preset).await
     }
 
+    /// Apply changes to an existing preset.
     pub async fn edit(&self, name: &str, edit: PresetEdit) -> Result<AutoReportPreset, BotErr> {
         let mut preset = self.find(name).await?.ok_or_else(|| {
             BotErr::user(
@@ -167,6 +173,7 @@ impl PresetHandler {
         self.repository.create(preset).await
     }
 
+    /// Delete a preset by name.
     pub async fn remove(&self, name: &str) -> Result<(), BotErr> {
         self.find(name).await?.ok_or_else(|| {
             BotErr::user(

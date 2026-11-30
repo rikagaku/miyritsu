@@ -14,6 +14,7 @@ pub struct PunishmentHandler {
 }
 
 impl PunishmentHandler {
+    /// Build a handler scoped to a guild.
     pub fn new(guild_id: GuildId, repository: std::sync::Arc<dyn PunishmentRepository>) -> Self {
         Self {
             guild_id,
@@ -44,26 +45,31 @@ impl PunishmentHandler {
             .await
     }
 
+    /// Look up a case by number.
     pub async fn find(&self, case: i64) -> Result<Option<Punishment>, BotErr> {
         self.repository.find(&self.guild_id.to_string(), case).await
     }
 
+    /// Every case affecting a user.
     pub async fn list_by_user(&self, user_id: UserId) -> Result<Vec<Punishment>, BotErr> {
         self.repository
             .list_by_user(&self.guild_id.to_string(), &user_id.to_string())
             .await
     }
 
+    /// Every case in the guild.
     pub async fn list_by_guild(&self) -> Result<Vec<Punishment>, BotErr> {
         self.repository
             .list_by_guild(&self.guild_id.to_string())
             .await
     }
 
+    /// Mark a case as undone.
     pub async fn undo(&self, case: i64) -> Result<(), BotErr> {
         self.repository.undo(&self.guild_id.to_string(), case).await
     }
 
+    /// Change a case's reason.
     pub async fn edit_reason(&self, case: i64, reason: &str) -> Result<(), BotErr> {
         self.repository
             .edit_reason(&self.guild_id.to_string(), case, reason)

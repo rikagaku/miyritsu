@@ -8,6 +8,7 @@ use crate::{
     BotData,
 };
 
+/// Apply the ban and record a case. Returns the case number.
 pub async fn action(
     ctx: Context<'_, BotData, BotErr>,
     guild_id: GuildId,

@@ -7,6 +7,7 @@ use crate::handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin};
 /// `permissions.json` root: guild id -> guild config.
 pub type PermissionsFile = HashMap<String, GuildConfig>;
 
+/// A guild entry from `permissions.json`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct GuildConfig {
     #[allow(dead_code)] // kept for parity with permissions.json
@@ -14,11 +15,13 @@ pub struct GuildConfig {
     pub commands: HashMap<String, CommandConfig>,
 }
 
+/// Per-command permission config.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CommandConfig {
     pub roles: CommandRoles,
 }
 
+/// Roles allowed to run a command.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CommandRoles {
     /// `"public"`, `"private"`, or a list of role ids.
@@ -29,6 +32,7 @@ pub struct CommandRoles {
     pub min_viewer: Allowed,
 }
 
+/// Either a keyword or an explicit role list.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum Allowed {
@@ -36,6 +40,7 @@ pub enum Allowed {
     Roles(Vec<String>),
 }
 
+/// `public` or `private`.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Keyword {
@@ -66,6 +71,7 @@ pub struct PermissionsHandler {
 }
 
 impl PermissionsHandler {
+    /// Parse `permissions.json` content.
     pub fn from_json(json: &str) -> Result<Self, BotErr> {
         let file: PermissionsFile = serde_json::from_str(json).map_err(|e| {
             BotError::new(
@@ -77,6 +83,7 @@ impl PermissionsHandler {
         Ok(Self { file })
     }
 
+    /// Load and parse `permissions.json` from a path.
     pub fn load_from(path: &str) -> Result<Self, BotErr> {
         let raw = std::fs::read_to_string(path)?;
         Self::from_json(&raw)
