@@ -78,6 +78,19 @@ fn to_millis(dt: DateTime<Utc>) -> i64 {
     dt.timestamp_millis()
 }
 
+/// Ensure the guild row exists before inserting anything that references it.
+///
+/// `command_permissions`, `punishments` and `auto_report_presets` all carry a
+/// foreign key to `guilds`, so inserting into them for an unknown guild fails
+/// with `FOREIGN KEY constraint failed`.
+async fn ensure_guild(pool: &SqlitePool, guild_id: &str) -> Result<(), BotErr> {
+    sqlx::query("INSERT OR IGNORE INTO guilds (id, name) VALUES (?1, '')")
+        .bind(guild_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 fn from_millis(ms: i64) -> DateTime<Utc> {
     Utc.timestamp_millis_opt(ms).single().unwrap_or_default()
 }
@@ -328,6 +341,8 @@ impl PunishmentRepository for SqlitePunishmentRepository {
 #[async_trait]
 impl CommandPermissionRepository for SqliteCommandPermissionRepository {
     async fn ensure(&self, guild_id: &str, commands: &[&str]) -> Result<(), BotErr> {
+        ensure_guild(&self.pool, guild_id).await?;
+
         for command in commands {
             sqlx::query(
                 "INSERT OR IGNORE INTO command_permissions
@@ -424,6 +439,8 @@ fn row_to_preset(row: &sqlx::sqlite::SqliteRow) -> AutoReportPreset {
 #[async_trait]
 impl PresetRepository for SqlitePresetRepository {
     async fn create(&self, preset: AutoReportPreset) -> Result<AutoReportPreset, BotErr> {
+        ensure_guild(&self.pool, &preset.guild_id).await?;
+
         let reported =
             serde_json::to_string(&preset.already_reported).unwrap_or_else(|_| "[]".into());
 
