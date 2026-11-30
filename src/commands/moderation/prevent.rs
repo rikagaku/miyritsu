@@ -1,44 +1,14 @@
-use chrono::Duration;
-use poise::{
-    command,
-    serenity_prelude::{GuildId, User},
-};
+use poise::serenity_prelude as serenity;
 
 use crate::{
     db::domain::PunishmentType,
-    handlers::{
-        error::{BotErr, BotError, ErrorKind},
-        punishment::PunishmentHandler,
-    },
-    utils, Context,
+    handlers::{error::BotErr, punishment::PunishmentHandler},
+    utils::{duration, matchs},
+    Context,
 };
 
-/// Record a preventive mute case.
-#[allow(dead_code)] // used by tests and the upcoming mute/ban commands
-pub async fn action(
-    ctx: Context<'_>,
-    guild_id: GuildId,
-    user: User,
-    reason: String,
-) -> Result<(), BotErr> {
-    let handler = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone());
-
-    handler
-        .add(
-            user.id,
-            ctx.author().id,
-            PunishmentType::Mute,
-            reason,
-            ctx.created_at().to_utc(),
-            ctx.created_at().to_utc(),
-        )
-        .await?;
-
-    Ok(())
-}
-
-/// Apply a temporary preventive timeout to a user.
-#[command(
+/// Apply a temporary preventive timeout and record the case.
+#[poise::command(
     prefix_command,
     slash_command,
     user_cooldown = "2",
@@ -48,39 +18,46 @@ pub async fn action(
 )]
 pub async fn prevent(
     ctx: Context<'_>,
-    #[description = "User to prevent"] user: User,
-    #[description = "Create a topcase"] topcase: Option<bool>,
-    #[description = "Limit in minutes"] limit: Option<u8>,
+    #[description = "User to prevent"] user: serenity::User,
+    #[description = "How long (e.g. 30min, 2h)"] limit: String,
+    #[description = "Why prevent them?"] reason: Option<String>,
+    #[description = "Hide the reply?"] ephemeral: Option<bool>,
 ) -> Result<(), BotErr> {
-    let _ = topcase;
+    matchs::ephemeral(&ctx, ephemeral).await?;
 
     let error_msg = t!("use.command.only_server").to_string();
-    let guild_id = utils::matchs::required_guild_id(&ctx, &error_msg).await?;
-    let http = ctx.serenity_context().http.clone();
+    let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
+
+    let created_at = ctx.created_at().to_utc();
+    let expires_at = duration::expiration(created_at, &limit)?;
+    let http = ctx.http();
+
     let mut member = guild_id.member(&http, user.id).await?;
-
-    let limit = limit.unwrap_or(30);
-    let end_time = chrono::Utc::now()
-        .checked_add_signed(Duration::minutes(limit as i64))
-        .ok_or_else(|| {
-            BotError::internal(
-                "Error calculating the end of the timeout.",
-                ErrorKind::Other,
-            )
-        })?;
-
     member
-        .disable_communication_until_datetime(&http, end_time.into())
+        .disable_communication_until_datetime(&http, expires_at.into())
         .await?;
 
-    tokio::spawn(async move {
-        tokio::time::sleep(tokio::time::Duration::from_secs(limit as u64 * 60)).await;
-        if let Ok(mut member) = guild_id.member(&http, user.id).await {
-            let _ = member.enable_communication(&http).await;
-        }
-    });
+    let reason = reason
+        .filter(|r| !r.trim().is_empty())
+        .unwrap_or_else(|| t!("reply.prevent.default_reason").to_string());
 
-    ctx.say(t!("reply.prevent.success")).await?;
+    let case = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone())
+        .add(
+            user.id,
+            ctx.author().id,
+            PunishmentType::Mute,
+            reason,
+            created_at,
+            expires_at,
+        )
+        .await?;
+
+    ctx.say(t!(
+        "reply.punishment.success",
+        case = case.case,
+        action = "prevented"
+    ))
+    .await?;
 
     Ok(())
 }
