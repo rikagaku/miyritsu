@@ -489,3 +489,28 @@ command.autoemote.list.ephemeral.name:
 command.autoemote.list.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
+
+command.movecontent.name:
+    en: "movecontent"
+    pt-BR: "moverconteudo"
+command.movecontent.description:
+    en: "Move content from one channel to another."
+    pt-BR: "Move conteúdos de um canal para outro."
+command.movecontent.origin.name:
+    en: "origin-chat"
+    pt-BR: "chat-origem"
+command.movecontent.origin.description:
+    en: "Channel to move content from."
+    pt-BR: "Canal de onde mover."
+command.movecontent.destination.name:
+    en: "destination-chat"
+    pt-BR: "chat-destino"
+command.movecontent.destination.description:
+    en: "Channel to move content to."
+    pt-BR: "Canal para onde mover."
+command.movecontent.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.movecontent.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
