@@ -1,3 +1,5 @@
+_version: 2
+
 # Creating a new command:
 #
 # command.<name>.name:
@@ -31,3 +33,492 @@ command.kick.reason.name:
     pt-BR: "motivo"
 command.kick.reason.description:
     en: "What is the reason?"
+command.prevent.name:
+    en: "prevent"
+    pt-BR: "prevenir"
+command.prevent.description:
+    en: "Apply a temporary preventive timeout."
+    pt-BR: "Aplica um castigo preventivo temporário."
+command.prevent.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.prevent.user.description:
+    en: "Who do you want to prevent?"
+    pt-BR: "Quem você quer prevenir?"
+command.prevent.limit.name:
+    en: "limit"
+    pt-BR: "limite"
+command.prevent.limit.description:
+    en: "How long (e.g. 30min, 2h)."
+    pt-BR: "Por quanto tempo (ex.: 30min, 2h)."
+command.prevent.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.prevent.reason.description:
+    en: "Why prevent them?"
+    pt-BR: "Qual o motivo da prevenção?"
+command.prevent.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.prevent.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.ban.name:
+    en: "ban"
+    pt-BR: "banir"
+command.ban.description:
+    en: "Ban a user for a given time and reason."
+    pt-BR: "Bane um usuário por um tempo e motivo."
+command.ban.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.ban.user.description:
+    en: "Who do you want to ban?"
+    pt-BR: "Quem você quer banir?"
+command.ban.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.ban.reason.description:
+    en: "Why ban them?"
+    pt-BR: "Qual o motivo do banimento?"
+command.ban.limit.name:
+    en: "limit"
+    pt-BR: "limite"
+command.ban.limit.description:
+    en: "How long (e.g. 1d, 2h30min)."
+    pt-BR: "Por quanto tempo (ex.: 1d, 2h30min)."
+command.ban.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.ban.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.mute.name:
+    en: "mute"
+    pt-BR: "silenciar"
+command.mute.description:
+    en: "Mute a user for a given time and reason."
+    pt-BR: "Silencia um usuário por um tempo e motivo."
+command.mute.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.mute.user.description:
+    en: "Who do you want to mute?"
+    pt-BR: "Quem você quer silenciar?"
+command.mute.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.mute.reason.description:
+    en: "Why mute them?"
+    pt-BR: "Qual o motivo do silenciamento?"
+command.mute.limit.name:
+    en: "limit"
+    pt-BR: "limite"
+command.mute.limit.description:
+    en: "How long (e.g. 1h, 2d)."
+    pt-BR: "Por quanto tempo (ex.: 1h, 2d)."
+command.mute.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.mute.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.warn.name:
+    en: "warn"
+    pt-BR: "advertir"
+command.warn.description:
+    en: "Warn a user with a reason."
+    pt-BR: "Adverte um usuário com um motivo."
+command.warn.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.warn.user.description:
+    en: "Who do you want to warn?"
+    pt-BR: "Quem você quer advertir?"
+command.warn.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.warn.reason.description:
+    en: "Why warn them?"
+    pt-BR: "Qual o motivo da advertência?"
+command.warn.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.warn.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.case.name:
+    en: "case"
+    pt-BR: "caso"
+command.case.description:
+    en: "Show the details of a case."
+    pt-BR: "Mostra os detalhes de um caso."
+command.case.case_number.name:
+    en: "case"
+    pt-BR: "caso"
+command.case.case_number.description:
+    en: "Which case number?"
+    pt-BR: "Qual o número do caso?"
+command.case.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.case.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.punishment.name:
+    en: "punishment"
+    pt-BR: "punição"
+command.punishment.description:
+    en: "Manage punishments."
+    pt-BR: "Gerencia punições."
+command.punishment.list.name:
+    en: "list"
+    pt-BR: "listar"
+command.punishment.list.description:
+    en: "List a user's cases."
+    pt-BR: "Lista os casos de um usuário."
+command.punishment.list.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.punishment.list.user.description:
+    en: "Whose cases to list?"
+    pt-BR: "De quem listar os casos?"
+command.punishment.list.page.name:
+    en: "page"
+    pt-BR: "página"
+command.punishment.list.page.description:
+    en: "Page number."
+    pt-BR: "Número da página."
+command.punishment.list.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.punishment.list.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.punishment.undo.name:
+    en: "undo"
+    pt-BR: "revogar"
+command.punishment.undo.description:
+    en: "Undo a case."
+    pt-BR: "Revoga um caso."
+command.punishment.undo.case_number.name:
+    en: "case"
+    pt-BR: "caso"
+command.punishment.undo.case_number.description:
+    en: "Case number to undo."
+    pt-BR: "Número do caso a revogar."
+command.punishment.undo.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.punishment.undo.reason.description:
+    en: "Why are you undoing it?"
+    pt-BR: "Por que está revogando?"
+command.punishment.undo.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.punishment.undo.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.punishment.reason.name:
+    en: "reason"
+    pt-BR: "motivo"
+command.punishment.reason.description:
+    en: "Change a case's reason."
+    pt-BR: "Altera o motivo de um caso."
+command.punishment.reason.case_number.name:
+    en: "case"
+    pt-BR: "caso"
+command.punishment.reason.case_number.description:
+    en: "Case number."
+    pt-BR: "Número do caso."
+command.punishment.reason.new_reason.name:
+    en: "new-reason"
+    pt-BR: "novo-motivo"
+command.punishment.reason.new_reason.description:
+    en: "New reason."
+    pt-BR: "Novo motivo."
+command.punishment.reason.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.punishment.reason.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.autoreport.name:
+    en: "autoreport"
+    pt-BR: "reportar"
+command.autoreport.description:
+    en: "Manage autoreport presets."
+    pt-BR: "Gerencia presets de autoreport."
+command.autoreport.create.name:
+    en: "create"
+    pt-BR: "criar"
+command.autoreport.create.description:
+    en: "Create a preset."
+    pt-BR: "Cria um preset."
+command.autoreport.create.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoreport.create.name.description:
+    en: "Unique preset name."
+    pt-BR: "Nome único do preset."
+command.autoreport.create.chat.name:
+    en: "chat"
+    pt-BR: "chat"
+command.autoreport.create.chat.description:
+    en: "Channel to watch."
+    pt-BR: "Canal a vigiar."
+command.autoreport.create.log_chat.name:
+    en: "log-chat"
+    pt-BR: "chat-de-log"
+command.autoreport.create.log_chat.description:
+    en: "Channel to send reports to."
+    pt-BR: "Canal que recebe os reports."
+command.autoreport.create.emote.name:
+    en: "emote"
+    pt-BR: "emoji"
+command.autoreport.create.emote.description:
+    en: "Emoji users react with."
+    pt-BR: "Emoji usado para reportar."
+command.autoreport.create.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoreport.create.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoreport.edit.name:
+    en: "edit"
+    pt-BR: "editar"
+command.autoreport.edit.description:
+    en: "Edit a preset."
+    pt-BR: "Edita um preset."
+command.autoreport.edit.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoreport.edit.name.description:
+    en: "Preset to edit."
+    pt-BR: "Preset a editar."
+command.autoreport.edit.new_name.name:
+    en: "new-name"
+    pt-BR: "novo-nome"
+command.autoreport.edit.new_name.description:
+    en: "New name."
+    pt-BR: "Novo nome."
+command.autoreport.edit.chat.name:
+    en: "chat"
+    pt-BR: "chat"
+command.autoreport.edit.chat.description:
+    en: "New watched channel."
+    pt-BR: "Novo canal vigiado."
+command.autoreport.edit.log_chat.name:
+    en: "log-chat"
+    pt-BR: "chat-de-log"
+command.autoreport.edit.log_chat.description:
+    en: "New log channel."
+    pt-BR: "Novo canal de log."
+command.autoreport.edit.emote.name:
+    en: "emote"
+    pt-BR: "emoji"
+command.autoreport.edit.emote.description:
+    en: "New emoji."
+    pt-BR: "Novo emoji."
+command.autoreport.edit.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoreport.edit.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoreport.remove.name:
+    en: "remove"
+    pt-BR: "remover"
+command.autoreport.remove.description:
+    en: "Remove a preset."
+    pt-BR: "Remove um preset."
+command.autoreport.remove.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoreport.remove.name.description:
+    en: "Preset to remove."
+    pt-BR: "Preset a remover."
+command.autoreport.remove.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoreport.remove.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoreport.list.name:
+    en: "list"
+    pt-BR: "listar"
+command.autoreport.list.description:
+    en: "List all presets."
+    pt-BR: "Lista todos os presets."
+command.autoreport.list.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoreport.list.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.config.name:
+    en: "config"
+    pt-BR: "config"
+command.config.description:
+    en: "Change bot settings."
+    pt-BR: "Altere as configurações do bot."
+command.config.command_permissions.name:
+    en: "command-permissions"
+    pt-BR: "permissões-de-comando"
+command.config.command_permissions.description:
+    en: "Change which roles may run a command."
+    pt-BR: "Altera quais papéis podem usar um comando."
+command.config.command_permissions.command.name:
+    en: "command"
+    pt-BR: "comando"
+command.config.command_permissions.command.description:
+    en: "Command name."
+    pt-BR: "Nome do comando."
+command.config.command_permissions.allow_list.name:
+    en: "allow-list"
+    pt-BR: "lista-permitida"
+command.config.command_permissions.allow_list.description:
+    en: "private, public, or comma-separated role ids."
+    pt-BR: "private, public ou ids de papéis separados por vírgula."
+command.config.command_permissions.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.config.command_permissions.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.autoemote.name:
+    en: "autoemote"
+    pt-BR: "autoemoji"
+command.autoemote.description:
+    en: "Manage autoemote presets."
+    pt-BR: "Gerencia presets de autoemoji."
+command.autoemote.create.name:
+    en: "create"
+    pt-BR: "criar"
+command.autoemote.create.description:
+    en: "Create a preset."
+    pt-BR: "Cria um preset."
+command.autoemote.create.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoemote.create.name.description:
+    en: "Unique preset name."
+    pt-BR: "Nome único do preset."
+command.autoemote.create.chat.name:
+    en: "chat"
+    pt-BR: "chat"
+command.autoemote.create.chat.description:
+    en: "Channel to react in."
+    pt-BR: "Canal onde reagir."
+command.autoemote.create.emote.name:
+    en: "emote"
+    pt-BR: "emoji"
+command.autoemote.create.emote.description:
+    en: "Emoji to react with."
+    pt-BR: "Emoji usado para reagir."
+command.autoemote.create.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoemote.create.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoemote.edit.name:
+    en: "edit"
+    pt-BR: "editar"
+command.autoemote.edit.description:
+    en: "Edit a preset."
+    pt-BR: "Edita um preset."
+command.autoemote.edit.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoemote.edit.name.description:
+    en: "Preset to edit."
+    pt-BR: "Preset a editar."
+command.autoemote.edit.new_name.name:
+    en: "new-name"
+    pt-BR: "novo-nome"
+command.autoemote.edit.new_name.description:
+    en: "New name."
+    pt-BR: "Novo nome."
+command.autoemote.edit.chat.name:
+    en: "chat"
+    pt-BR: "chat"
+command.autoemote.edit.chat.description:
+    en: "New channel."
+    pt-BR: "Novo canal."
+command.autoemote.edit.emote.name:
+    en: "emote"
+    pt-BR: "emoji"
+command.autoemote.edit.emote.description:
+    en: "New emoji."
+    pt-BR: "Novo emoji."
+command.autoemote.edit.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoemote.edit.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoemote.remove.name:
+    en: "remove"
+    pt-BR: "remover"
+command.autoemote.remove.description:
+    en: "Remove a preset."
+    pt-BR: "Remove um preset."
+command.autoemote.remove.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoemote.remove.name.description:
+    en: "Preset to remove."
+    pt-BR: "Preset a remover."
+command.autoemote.remove.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoemote.remove.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+command.autoemote.list.name:
+    en: "list"
+    pt-BR: "listar"
+command.autoemote.list.description:
+    en: "List all presets."
+    pt-BR: "Lista todos os presets."
+command.autoemote.list.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoemote.list.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.movecontent.name:
+    en: "movecontent"
+    pt-BR: "moverconteudo"
+command.movecontent.description:
+    en: "Move content from one channel to another."
+    pt-BR: "Move conteúdos de um canal para outro."
+command.movecontent.origin.name:
+    en: "origin-chat"
+    pt-BR: "chat-origem"
+command.movecontent.origin.description:
+    en: "Channel to move content from."
+    pt-BR: "Canal de onde mover."
+command.movecontent.destination.name:
+    en: "destination-chat"
+    pt-BR: "chat-destino"
+command.movecontent.destination.description:
+    en: "Channel to move content to."
+    pt-BR: "Canal para onde mover."
+command.movecontent.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.movecontent.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"

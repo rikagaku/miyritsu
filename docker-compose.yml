@@ -1,37 +1,72 @@
-networks:
-    miyritsu_net:
-        driver: bridge
-services:
-    database:
-        build: ./config
-        networks:
-            - miyritsu_net
-        container_name: miyritsu_db
-        environment:
-            MONGO_INITDB_ROOT_USERNAME: root
-            MONGO_INITDB_ROOT_PASSWORD: miyritsu
-            MONGO_INITDB_DATABASE: miyritsu_db
-            MONGO_REPLICA_HOST: miyritsu_db
-            MONGO_REPLICA_PORT: 27017
-        ports:
-            - 27017:27017
-    app:
-        build: .
-        user: miyritsu
-        container_name: miyritsu_app
-        ports:
-            - 2129:2129
-        volumes:
-            - .:/app
-        networks:
-            - miyritsu_net
-        depends_on:
-            - database
+# Miyritsu compose file.
+#
+# Development:
+#   docker compose --profile dev up app   # rebuilds from ./docker/Dockerfile.dev
+#   ./scripts/dev                         # same, then opens a shell
+#
+# Production:
+#   docker compose --profile prod up -d
+#
+# The database is SQLite and lives on the `miyritsu_data` volume.
 
-        # Please, these values are only for development. Don't be an idiot.
-        cap_add:
-            - SYS_PTRACE
-        security_opt:
-            - seccomp=unconfined
+networks:
+  miyritsu_net:
+    driver: bridge
+
 volumes:
-    miyritsu_vol:
+  miyritsu_data:
+
+services:
+  # ---------------- Development ----------------
+  app:
+    profiles: ["dev"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    image: miyritsu:dev
+    container_name: miyritsu_app
+    command: ["/app/scripts/on-container-dev-init.bash"]
+    working_dir: /app
+    environment:
+      DATABASE_URL: sqlite:///app/data/miyritsu.db
+      PERMISSIONS_FILE: /app/permissions.json
+      RUST_LOG: debug
+    volumes:
+      - .:/app
+      - miyritsu_data:/app/data
+    networks:
+      - miyritsu_net
+    ports:
+      # lldb-server started by scripts/debug.
+      - "2129:2129"
+    # Debugging aid; only for development.
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp=unconfined
+
+  # ---------------- Production ----------------
+  miyritsu:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: miyritsu:latest
+    container_name: miyritsu
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: sqlite:///app/data/miyritsu.db
+      PERMISSIONS_FILE: /app/permissions.json
+      RUST_LOG: info
+    volumes:
+      - miyritsu_data:/app/data
+    networks:
+      - miyritsu_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -x miyritsu > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

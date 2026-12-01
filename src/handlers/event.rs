@@ -1,29 +1,292 @@
-use serenity::all::{Context, EventHandler, Message, Ready};
-use poise::serenity_prelude::FullEvent;
-use serenity::async_trait;
+//! Central event routing.
+//!
+//! Each event kind is dispatched to a focused handler. Handlers only
+//! depend on the repositories, so they can be tested without Discord.
 
-pub struct Handler;
+use poise::serenity_prelude as serenity;
+use serenity::all::{ChannelId, GuildId, MessageId, ReactionType, UserId};
+use tracing::{debug, warn};
 
-#[async_trait]
-impl EventHandler for Handler {
-    async fn ready(&self, _ctx: Context, _ready: Ready) {
-        println!("{} is connected!", _ready.user.name);
+use crate::{db::domain::AutoReportPreset, handlers::error::BotErr, BotData};
+
+/// A normalized reaction event, detached from serenity's types so it can
+/// be unit-tested.
+#[derive(Debug, Clone)]
+pub struct ReactionEvent {
+    pub guild_id: Option<GuildId>,
+    pub channel_id: ChannelId,
+    pub message_id: MessageId,
+    pub user_id: UserId,
+    pub is_bot: bool,
+    pub emoji_name: Option<String>,
+    pub emoji_id: Option<String>,
+}
+
+/// Which preset (if any) a reaction should be routed to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PresetMatch {
+    pub guild_id: String,
+    pub preset_name: String,
+}
+
+/// Find the preset a reaction belongs to.
+///
+/// A reaction matches a preset when it comes from a non-bot user, was
+/// added in the preset's chat channel, and the emoji matches (custom id
+/// or unicode name).
+pub fn match_preset(presets: &[AutoReportPreset], event: &ReactionEvent) -> Option<PresetMatch> {
+    if event.is_bot {
+        return None;
     }
-    async fn message(&self, _ctx: Context, _msg: Message) {
-        println!("{} said: {}", _msg.author.name, _msg.content);
+
+    presets
+        .iter()
+        .find(|preset| {
+            preset.chat_id == event.channel_id.get().to_string() && emoji_matches(preset, event)
+        })
+        .map(|preset| PresetMatch {
+            guild_id: preset.guild_id.clone(),
+            preset_name: preset.name.clone(),
+        })
+}
+
+fn emoji_matches(preset: &AutoReportPreset, event: &ReactionEvent) -> bool {
+    if preset.custom_emoji {
+        preset.emoji_id.is_some() && preset.emoji_id == event.emoji_id
+    } else {
+        Some(&preset.emoji) == event.emoji_name.as_ref()
     }
 }
 
-impl Handler {
-    pub async fn match_event(&self, ctx: &Context, event: &FullEvent) -> () {
-        match event {
-            FullEvent::Message { new_message } => {
-                self.message(ctx.clone(), new_message.clone()).await;
-            }
-            FullEvent::Ready { data_about_bot } => {
-                self.ready(ctx.clone(), data_about_bot.clone()).await;
-            }
-            _ => {}
+/// Dispatch a reaction-add event to the matching preset.
+pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: ReactionEvent) {
+    let Some(guild_id) = event.guild_id else {
+        return;
+    };
+
+    let presets = match data
+        .repositories
+        .presets
+        .list(&guild_id.get().to_string())
+        .await
+    {
+        Ok(presets) => presets,
+        Err(err) => {
+            warn!(%err, "failed to load presets");
+            return;
         }
+    };
+
+    let Some(preset) = match_preset(&presets, &event) else {
+        return;
+    };
+
+    // Resolve the full preset so we can post the report to its log channel.
+    let Some(preset_data) = presets
+        .into_iter()
+        .find(|p| p.guild_id == preset.guild_id && p.name == preset.preset_name)
+    else {
+        return;
+    };
+
+    debug!(
+        channel = %event.channel_id,
+        reporter = %event.user_id,
+        preset = %preset.preset_name,
+        "reaction matched an autoreport preset"
+    );
+
+    // Already reported messages are ignored to avoid duplicate cases.
+    if preset_data
+        .already_reported
+        .iter()
+        .any(|id| *id == event.message_id.get().to_string())
+    {
+        return;
+    }
+
+    // Record the report so the same message is not reported twice.
+    if let Err(err) = data
+        .repositories
+        .presets
+        .mark_reported(
+            &preset.guild_id,
+            &preset.preset_name,
+            &event.message_id.get().to_string(),
+        )
+        .await
+    {
+        report(ctx, data, err).await;
+    }
+
+    crate::handlers::report::handle_reaction(
+        &ctx.http,
+        data,
+        &preset_data,
+        event.user_id,
+        event.message_id,
+        event.channel_id,
+    )
+    .await;
+}
+
+async fn report(ctx: &serenity::Context, data: &BotData, err: BotErr) {
+    crate::handlers::log::report(Some(&ctx.http), data.developer_id, &err).await;
+}
+
+/// Dispatch a raw serenity event.
+pub async fn dispatch(ctx: &serenity::Context, data: &BotData, event: &serenity::FullEvent) {
+    match event {
+        serenity::FullEvent::Ready { data_about_bot } => {
+            tracing::info!(user = %data_about_bot.user.name, "connected to Discord");
+        }
+        serenity::FullEvent::Message { new_message } => {
+            debug!(
+                author = %new_message.author.name,
+                channel = %new_message.channel_id,
+                "message received"
+            );
+            if !new_message.author.bot {
+                react_for_emote_presets(ctx, data, new_message).await;
+            }
+        }
+        serenity::FullEvent::ReactionAdd { add_reaction } => {
+            let event = ReactionEvent {
+                guild_id: add_reaction.guild_id,
+                channel_id: add_reaction.channel_id,
+                message_id: add_reaction.message_id,
+                user_id: add_reaction.user_id.unwrap_or(UserId::new(0)),
+                is_bot: add_reaction
+                    .member
+                    .as_ref()
+                    .map(|m| m.user.bot)
+                    .unwrap_or(false),
+                emoji_name: reaction_name(&add_reaction.emoji),
+                emoji_id: reaction_id(&add_reaction.emoji),
+            };
+            on_reaction_add(ctx, data, event).await;
+        }
+        _ => {}
+    }
+}
+
+fn reaction_name(emoji: &ReactionType) -> Option<String> {
+    match emoji {
+        ReactionType::Unicode(name) => Some(name.clone()),
+        _ => None,
+    }
+}
+
+fn reaction_id(emoji: &ReactionType) -> Option<String> {
+    match emoji {
+        ReactionType::Custom { id, .. } => Some(id.get().to_string()),
+        _ => None,
+    }
+}
+
+/// React to a new message for every matching `Emote` preset.
+async fn react_for_emote_presets(
+    ctx: &serenity::Context,
+    data: &BotData,
+    message: &serenity::Message,
+) {
+    let Some(guild_id) = message.guild_id else {
+        return;
+    };
+
+    let presets = match data
+        .repositories
+        .presets
+        .list(&guild_id.get().to_string())
+        .await
+    {
+        Ok(presets) => presets,
+        Err(err) => {
+            warn!(%err, "failed to load presets for autoemote");
+            return;
+        }
+    };
+
+    for preset in presets
+        .iter()
+        .filter(|p| p.kind == crate::db::domain::PresetKind::Emote)
+        .filter(|p| p.chat_id == message.channel_id.get().to_string())
+    {
+        let Some(reaction) = crate::commands::moderation::autoemote::reaction_type(
+            &preset.emoji,
+            preset.emoji_id.as_deref(),
+            preset.custom_emoji,
+        ) else {
+            warn!(preset = %preset.name, "invalid emoji in autoemote preset");
+            continue;
+        };
+
+        if let Err(err) = message.react(&ctx.http, reaction).await {
+            warn!(%err, preset = %preset.name, "failed to react for autoemote");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn preset(name: &str, chat: &str, emoji: &str) -> AutoReportPreset {
+        AutoReportPreset {
+            id: "1".into(),
+            guild_id: "g".into(),
+            name: name.into(),
+            kind: crate::db::domain::PresetKind::Report,
+            chat_id: chat.into(),
+            log_chat_id: "log".into(),
+            emoji: emoji.into(),
+            emoji_id: None,
+            custom_emoji: false,
+            react_new_messages: true,
+            already_reported: vec![],
+        }
+    }
+
+    fn reaction(channel: u64, emoji: &str, is_bot: bool) -> ReactionEvent {
+        ReactionEvent {
+            guild_id: Some(GuildId::new(1)),
+            channel_id: ChannelId::new(channel),
+            message_id: MessageId::new(10),
+            user_id: UserId::new(20),
+            is_bot,
+            emoji_name: Some(emoji.to_string()),
+            emoji_id: None,
+        }
+    }
+
+    #[test]
+    fn matches_preset_by_channel_and_emoji() {
+        let presets = vec![preset("p1", "100", "⭐")];
+        let found = match_preset(&presets, &reaction(100, "⭐", false));
+        assert_eq!(
+            found,
+            Some(PresetMatch {
+                guild_id: "g".into(),
+                preset_name: "p1".into()
+            })
+        );
+    }
+
+    #[test]
+    fn ignores_wrong_channel_emoji_and_bots() {
+        let presets = vec![preset("p1", "100", "⭐")];
+        assert!(match_preset(&presets, &reaction(200, "⭐", false)).is_none());
+        assert!(match_preset(&presets, &reaction(100, "🔥", false)).is_none());
+        assert!(match_preset(&presets, &reaction(100, "⭐", true)).is_none());
+    }
+
+    #[test]
+    fn custom_emoji_matches_by_id() {
+        let mut custom = preset("p1", "100", "name");
+        custom.custom_emoji = true;
+        custom.emoji_id = Some("999".into());
+        let mut event = reaction(100, "anything", false);
+        event.emoji_id = Some("999".into());
+        assert!(match_preset(&[custom], &event).is_some());
     }
 }

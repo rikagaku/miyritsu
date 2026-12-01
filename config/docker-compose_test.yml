@@ -1,3 +1,0 @@
-services:
-    app:
-        command: ["/app/scripts/on-container_test.bash" ]
