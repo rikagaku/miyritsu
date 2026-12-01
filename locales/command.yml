@@ -249,6 +249,31 @@ command.punishment.reason.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
 
+command.clear.name:
+    en: "clear"
+    pt-BR: "limpar"
+command.clear.description:
+    en: "Delete recent messages from a user."
+    pt-BR: "Apaga mensagens recentes de um usuário."
+command.clear.user.name:
+    en: "user"
+    pt-BR: "usuário"
+command.clear.user.description:
+    en: "Whose messages to delete?"
+    pt-BR: "De quem apagar as mensagens?"
+command.clear.amount.name:
+    en: "amount"
+    pt-BR: "quantidade"
+command.clear.amount.description:
+    en: "How many messages to scan (1-100)."
+    pt-BR: "Quantas mensagens escanear (1-100)."
+command.clear.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.clear.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
 command.autoreport.name:
     en: "autoreport"
     pt-BR: "reportar"
