@@ -113,6 +113,11 @@ test:
 guardrails:
   stage: test
   cache: {}
+  variables:
+    # Keep the cargo home OUT of the project dir. The global CARGO_HOME points
+    # inside $CI_PROJECT_DIR, which would drop the whole registry under the
+    # measured tree and make the size/analysis gates read vendored sources.
+    CARGO_HOME: "$HOME/.cargo"
   before_script:
     - apt-get update -qq
     # build-essential provides c++: rust-code-analysis-cli builds tree-sitter
@@ -124,12 +129,12 @@ guardrails:
     - cargo install --locked tokei@14.0.0 rust-code-analysis-cli@0.0.25
     # mido is an external runner; pin the release we validated against.
     - curl -fsSL https://raw.githubusercontent.com/alessandromalacarne/mido/v0.5.0/install.sh | sh
-    - export PATH="$HOME/.local/bin:$PATH"
+    - export PATH="$HOME/.local/bin:$CARGO_HOME/bin:$PATH"
     # cargo-llvm-cov finds llvm-tools-preview inside the toolchain; point it at
     # the binary rustup just installed so it never guesses.
     - export LLVM_COV="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-cov"
     - export LLVM_PROFDATA="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-profdata"
-    - ls -l "$LLVM_COV" "$LLVM_PROFDATA"
+    - command -v mido tokei rust-code-analysis cargo-mutants cargo-llvm-cov
   script:
     - mido
   rules:
