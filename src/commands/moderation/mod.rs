@@ -7,4 +7,5 @@ pub mod kick;
 pub mod movecontent;
 pub mod mute;
 pub mod prevent;
+pub mod topcase;
 pub mod warn;
