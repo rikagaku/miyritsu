@@ -2,6 +2,10 @@
 --
 -- SQLite is the current backend. Keep everything portable to Postgres:
 -- no SQLite-only types in the domain, integer milliseconds for time.
+--
+-- The loader splits this file on statement terminators, so a comment cannot
+-- be a standalone statement and cannot contain one: keep comments inside a
+-- statement or as a leading comment of the file.
 
 CREATE TABLE IF NOT EXISTS guilds (
     id              TEXT PRIMARY KEY,
@@ -79,3 +83,21 @@ CREATE TABLE IF NOT EXISTS feedback (
 );
 
 CREATE INDEX IF NOT EXISTS idx_feedback_guild ON feedback (guild_id);
+
+CREATE TABLE IF NOT EXISTS threads (
+    id                  TEXT PRIMARY KEY,
+    guild_id            TEXT NOT NULL,
+    channel_id          TEXT NOT NULL,
+    thread_id           TEXT NOT NULL,
+    name                TEXT NOT NULL,
+    starter_message_id  TEXT,
+    owner_id            TEXT NOT NULL,
+    state               TEXT NOT NULL DEFAULT 'open',
+    tags                TEXT NOT NULL DEFAULT '[]',
+    created_at          INTEGER NOT NULL,
+    UNIQUE (guild_id, thread_id),
+    FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_threads_guild_channel ON threads (guild_id, channel_id);
+CREATE INDEX IF NOT EXISTS idx_threads_owner         ON threads (guild_id, owner_id);

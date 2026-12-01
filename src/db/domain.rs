@@ -139,3 +139,59 @@ pub struct AutoReportPreset {
     pub react_new_messages: bool,
     pub already_reported: Vec<String>,
 }
+
+/// Lifecycle of a forum thread the bot tracks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Display, EnumString)]
+#[strum(serialize_all = "lowercase")]
+pub enum ThreadState {
+    /// Open and accepting messages.
+    #[default]
+    Open,
+    /// Closed for new messages but still visible.
+    Locked,
+    /// Moved to the archive.
+    Archived,
+}
+
+/// A forum thread tracked by the bot (#50).
+///
+/// The Discord thread itself lives on Discord; this record is the local
+/// index that lets the bot find, update and archive it again later.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThreadRecord {
+    pub id: String,
+    pub guild_id: String,
+    /// Forum channel the thread belongs to.
+    pub channel_id: String,
+    /// The thread's own channel id on Discord.
+    pub thread_id: String,
+    pub name: String,
+    /// Opening message of the thread (the forum "post").
+    pub starter_message_id: Option<String>,
+    pub owner_id: String,
+    pub state: ThreadState,
+    /// Free-form tags stored as a JSON array of strings.
+    pub tags: Vec<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+/// New thread to persist. The id is assigned by the repository.
+#[derive(Debug, Clone)]
+pub struct NewThread {
+    pub guild_id: String,
+    pub channel_id: String,
+    pub thread_id: String,
+    pub name: String,
+    pub starter_message_id: Option<String>,
+    pub owner_id: String,
+    pub tags: Vec<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+/// Fields of a thread that may be changed after creation.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ThreadEdit {
+    pub name: Option<String>,
+    pub state: Option<ThreadState>,
+    pub tags: Option<Vec<String>>,
+}
