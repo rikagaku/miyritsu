@@ -39,9 +39,9 @@ use sqlx::sqlite::SqlitePool;
 
 use repository::Repositories;
 use sqlite::{
-    SqliteCommandPermissionRepository, SqliteFeedbackRepository, SqliteGuildRepository,
-    SqlitePresetRepository, SqlitePunishmentRepository, SqliteThreadRepository,
-    SqliteUserRepository,
+    SqliteCaseTopicRepository, SqliteCommandPermissionRepository, SqliteFeedbackRepository,
+    SqliteGuildRepository, SqlitePresetRepository, SqlitePunishmentRepository,
+    SqliteThreadRepository, SqliteUserRepository,
 };
 
 /// Build the repository bundle backed by SQLite.
@@ -53,6 +53,7 @@ pub fn build_sqlite_repositories(pool: SqlitePool) -> Repositories {
         permissions: Arc::new(SqliteCommandPermissionRepository::new(pool.clone())),
         presets: Arc::new(SqlitePresetRepository::new(pool.clone())),
         feedback: Arc::new(SqliteFeedbackRepository::new(pool.clone())),
-        threads: Arc::new(SqliteThreadRepository::new(pool)),
+        threads: Arc::new(SqliteThreadRepository::new(pool.clone())),
+        case_topics: Arc::new(SqliteCaseTopicRepository::new(pool)),
     }
 }

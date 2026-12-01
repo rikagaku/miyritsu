@@ -629,3 +629,100 @@ command.autoreport.report.ephemeral.name:
 command.autoreport.report.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
+
+command.topcase.name:
+    en: "topcase"
+    pt-BR: "topcase"
+command.topcase.description:
+    en: "Manage topcases: one forum thread per moderation topic."
+    pt-BR: "Gerencia topcases: uma thread de fórum por tópico."
+command.topcase.open.name:
+    en: "open"
+    pt-BR: "abrir"
+command.topcase.open.description:
+    en: "Open a topcase for a topic."
+    pt-BR: "Abre um topcase para um tópico."
+command.topcase.open.forum.name:
+    en: "forum"
+    pt-BR: "fórum"
+command.topcase.open.forum.description:
+    en: "Forum channel that hosts the topcase."
+    pt-BR: "Canal de fórum que hospeda o topcase."
+command.topcase.open.topic.name:
+    en: "topic"
+    pt-BR: "tópico"
+command.topcase.open.topic.description:
+    en: "Topic slug (lowercase, digits, dashes)."
+    pt-BR: "Slug do tópico (minúsculas, dígitos, hífens)."
+command.topcase.open.title.name:
+    en: "title"
+    pt-BR: "título"
+command.topcase.open.title.description:
+    en: "Thread title."
+    pt-BR: "Título da thread."
+command.topcase.view.name:
+    en: "view"
+    pt-BR: "ver"
+command.topcase.view.description:
+    en: "Show a topic and its cases."
+    pt-BR: "Mostra um tópico e seus casos."
+command.topcase.archive.name:
+    en: "archive"
+    pt-BR: "arquivar"
+command.topcase.archive.description:
+    en: "Archive a topcase."
+    pt-BR: "Arquiva um topcase."
+command.topcase.lock.name:
+    en: "lock"
+    pt-BR: "trancar"
+command.topcase.lock.description:
+    en: "Lock a topcase."
+    pt-BR: "Tranca um topcase."
+command.topcase.list.name:
+    en: "list"
+    pt-BR: "listar"
+command.topcase.list.description:
+    en: "List the topics that have a topcase."
+    pt-BR: "Lista os tópicos com topcase."
+command.topcase.assign.name:
+    en: "assign"
+    pt-BR: "atribuir"
+command.topcase.assign.description:
+    en: "Attach a case to a topic."
+    pt-BR: "Associa um caso a um tópico."
+command.topcase.assign.case.name:
+    en: "case"
+    pt-BR: "caso"
+command.topcase.assign.case.description:
+    en: "Case number."
+    pt-BR: "Número do caso."
+command.topcase.assign.topic.name:
+    en: "topic"
+    pt-BR: "tópico"
+command.topcase.assign.topic.description:
+    en: "Topic slug."
+    pt-BR: "Slug do tópico."
+command.topcase.rename.name:
+    en: "rename"
+    pt-BR: "renomear"
+command.topcase.rename.description:
+    en: "Rename a topcase thread."
+    pt-BR: "Renomeia a thread de um topcase."
+command.topcase.rename.forum.name:
+    en: "forum"
+    pt-BR: "fórum"
+command.topcase.rename.forum.description:
+    en: "Forum channel hosting the topcase."
+    pt-BR: "Canal de fórum que hospeda o topcase."
+command.topcase.rename.topic.name:
+    en: "topic"
+    pt-BR: "tópico"
+command.topcase.rename.topic.description:
+    en: "Topic slug."
+    pt-BR: "Slug do tópico."
+command.topcase.rename.title.name:
+    en: "title"
+    pt-BR: "título"
+command.topcase.rename.title.description:
+    en: "New thread title."
+    pt-BR: "Novo título da thread."

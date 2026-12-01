@@ -13,8 +13,8 @@ use super::domain::{
     NewThread, Punishment, PunishmentType, ThreadEdit, ThreadRecord, ThreadState, User,
 };
 use super::repository::{
-    CommandPermissionRepository, FeedbackRepository, GuildRepository, PresetRepository,
-    PunishmentRepository, ThreadRepository, UserRepository,
+    CaseTopicRepository, CommandPermissionRepository, FeedbackRepository, GuildRepository,
+    PresetRepository, PunishmentRepository, ThreadRepository, UserRepository,
 };
 use crate::handlers::error::{BotErr, ErrorKind};
 
@@ -159,6 +159,11 @@ pub struct SqliteThreadRepository {
     pool: SqlitePool,
 }
 
+/// SQLite adapter for the case -> topic index.
+pub struct SqliteCaseTopicRepository {
+    pool: SqlitePool,
+}
+
 impl SqliteGuildRepository {
     /// Build the adapter over a shared connection pool.
     pub fn new(pool: SqlitePool) -> Self {
@@ -208,6 +213,14 @@ impl SqliteThreadRepository {
     }
 }
 
+impl SqliteCaseTopicRepository {
+    /// Build the adapter over a shared connection pool.
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+}
+
+mod case_topic;
 mod feedback;
 mod guild;
 mod permission;
