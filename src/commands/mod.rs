@@ -10,6 +10,8 @@ pub fn get_commands() -> Vec<poise::Command<BotData, crate::handlers::error::Bot
         util::ping::ping(),
         util::feedback::feedback(),
         util::pearl::pearl(),
+        util::request::ticket(),
+        util::request::suggest(),
         moderation::kick::kick(),
         moderation::prevent::prevent(),
         moderation::ban::ban(),

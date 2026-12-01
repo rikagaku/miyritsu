@@ -148,3 +148,21 @@ reply.topcase.renamed:
 reply.pearl.empty:
     en: "That channel has no pearl to show yet."
     pt-BR: "Esse canal ainda não tem nenhuma pérola para mostrar."
+reply.ticket.opened:
+    en: "Ticket **%{subject}** opened."
+    pt-BR: "Ticket **%{subject}** aberto."
+reply.ticket.too_many:
+    en: "You already have an open ticket. Close it before opening another."
+    pt-BR: "Você já tem um ticket aberto. Feche-o antes de abrir outro."
+reply.suggest.tally:
+    en: "Votes: 👍 %{up} · 👎 %{down} (score %{score}) — %{approved}"
+    pt-BR: "Votos: 👍 %{up} · 👎 %{down} (saldo %{score}) — %{approved}"
+reply.suggest.approved:
+    en: "approved"
+    pt-BR: "aprovada"
+reply.suggest.rejected:
+    en: "not approved"
+    pt-BR: "não aprovada"
+reply.suggest.invalid_message:
+    en: "Invalid message id. Send the id or a message link."
+    pt-BR: "Id de mensagem inválido. Envie o id ou um link de mensagem."

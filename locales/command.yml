@@ -744,3 +744,58 @@ command.pearl.ephemeral.name:
 command.pearl.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
+
+command.ticket.name:
+    en: "ticket"
+    pt-BR: "ticket"
+command.ticket.description:
+    en: "Open a private staff ticket."
+    pt-BR: "Abre um ticket privado com a equipe."
+command.ticket.forum.name:
+    en: "forum"
+    pt-BR: "fórum"
+command.ticket.forum.description:
+    en: "Forum channel that hosts tickets."
+    pt-BR: "Canal de fórum que hospeda tickets."
+command.ticket.subject.name:
+    en: "subject"
+    pt-BR: "assunto"
+command.ticket.subject.description:
+    en: "Short subject."
+    pt-BR: "Assunto curto."
+command.suggest.name:
+    en: "suggest"
+    pt-BR: "sugerir"
+command.suggest.description:
+    en: "Suggest an idea for the server."
+    pt-BR: "Sugere uma ideia para o servidor."
+command.suggest.forum.name:
+    en: "forum"
+    pt-BR: "fórum"
+command.suggest.forum.description:
+    en: "Forum channel that hosts suggestions."
+    pt-BR: "Canal de fórum que hospeda sugestões."
+command.suggest.subject.name:
+    en: "subject"
+    pt-BR: "assunto"
+command.suggest.subject.description:
+    en: "Short subject."
+    pt-BR: "Assunto curto."
+command.suggest.body.name:
+    en: "body"
+    pt-BR: "texto"
+command.suggest.body.description:
+    en: "Why should we do it?"
+    pt-BR: "Por que devemos fazer isso?"
+command.suggest.tally.name:
+    en: "tally"
+    pt-BR: "contagem"
+command.suggest.tally.description:
+    en: "Show the vote tally of a suggestion."
+    pt-BR: "Mostra a contagem de votos de uma sugestão."
+command.suggest.tally.message_id.name:
+    en: "message"
+    pt-BR: "mensagem"
+command.suggest.tally.message_id.description:
+    en: "Message id or link of the suggestion."
+    pt-BR: "Id ou link da mensagem da sugestão."
