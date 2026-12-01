@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to Miyritsu are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
+uses [Semantic Versioning](https://semver.org/).
+
+## [2.1.0] - 2026-12-01
+
+Quality-of-life release for moderation: a per-guild event log, three new
+commands, case messages that stay in sync, and a verification ladder that
+proves the test suite actually asserts.
+
+### Added
+
+- **Case log** (`#20`): moderation events are published as embeds to a
+  per-guild log channel, configured with `/config log-channel`. The channel
+  is stored per guild and migrated automatically on existing databases.
+- **`/clear`** (`#25`): delete recent messages from a user, splitting the
+  selection into a bulk batch and individual deletes to respect Discord's
+  two-week and single-message rules.
+- **`/autoreport report`** (`#15`): report a specific message by id or link,
+  routed through the preset watching that channel.
+- **`/feedback`** (`#55`): send feedback to the developers from a server or
+  a DM. Stored for review and forwarded to the developer when configured.
+- **Verification ladder** (`#70`): `mido` runs syntax, size, analysis,
+  tests, coverage and mutation gates, locally and in CI.
+
+### Changed
+
+- **Case messages stay in sync** (`#26`): a case's log message is tracked
+  and edited in place when its reason changes or it is revoked, instead of
+  posting a duplicate.
+- **Report revoke** (`#36`): a reported message can be reverted so it can be
+  reported again.
+- User-facing text lives in `locales/` again; no embed string is hardcoded.
+
+### Fixed
+
+- **Locale interpolation**: rust-i18n substitutes `%{name}`, but every
+  placeholder used `{name}`, so values were emitted verbatim
+  (`Case #{case}`). All placeholders now use the percent form.
+- **CI storage**: stopped caching `target/` (multi-GB, never reused per
+  lockfile change); only the cargo registry is cached, written once per
+  pipeline by a `.pre` job.
+
+### Tooling
+
+- Line coverage floor 50% (measured 52.1%), mutation kill rate 90%
+  (measured 100% on the change).
+
+## [2.0.0] - 2026-11-30
+
+Rust rewrite. The legacy TypeScript codebase was removed and every command
+was ported to Serenity 0.12 + Poise 0.6, backed by SQLx + SQLite behind
+repository traits.
+
+## [1.0.0]
+
+Initial public release.
