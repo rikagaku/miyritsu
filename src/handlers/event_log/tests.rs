@@ -355,11 +355,11 @@ async fn edit_case_without_a_stored_message_is_a_noop() {
 #[test]
 fn renders_case_opened() {
     let message = render(&case_opened());
-    assert_eq!(message.title, "Novo caso #7");
+    assert_eq!(message.title, "New case #7");
     assert_eq!(message.color, 0x5865f2);
-    assert_eq!(message.fields[0], ("Usuário".into(), "<@111>".into()));
-    assert_eq!(message.fields[1], ("Moderador".into(), "<@222>".into()));
-    assert_eq!(message.fields[2], ("Motivo".into(), "spam".into()));
+    assert_eq!(message.fields[0], ("User".into(), "<@111>".into()));
+    assert_eq!(message.fields[1], ("Moderator".into(), "<@222>".into()));
+    assert_eq!(message.fields[2], ("Reason".into(), "spam".into()));
 }
 
 #[test]
@@ -370,10 +370,10 @@ fn renders_case_undone() {
         moderator: "222".into(),
         reason: "mistake".into(),
     });
-    assert_eq!(message.title, "Caso #3 revogado");
+    assert_eq!(message.title, "Case #3 revoked");
     assert!(message.description.contains("#4"));
     assert_eq!(message.color, 0xfaa61a);
-    assert_eq!(message.fields[1], ("Motivo".into(), "mistake".into()));
+    assert_eq!(message.fields[1], ("Reason".into(), "mistake".into()));
 }
 
 #[test]
@@ -383,11 +383,8 @@ fn renders_reason_edit() {
         moderator: "222".into(),
         reason: "corrected".into(),
     });
-    assert_eq!(message.title, "Caso #9 atualizado");
-    assert_eq!(
-        message.fields[1],
-        ("Novo motivo".into(), "corrected".into())
-    );
+    assert_eq!(message.title, "Case #9 updated");
+    assert_eq!(message.fields[1], ("New reason".into(), "corrected".into()));
 }
 
 #[test]
@@ -397,10 +394,10 @@ fn renders_report() {
         reporter: "333".into(),
         message_link: "https://discord.com/x".into(),
     });
-    assert_eq!(message.title, "Novo report");
+    assert_eq!(message.title, "New report");
     assert!(message.description.contains("main"));
     assert_eq!(message.color, 0xed4245);
-    assert_eq!(message.fields[0], ("Reportado por".into(), "<@333>".into()));
+    assert_eq!(message.fields[0], ("Reported by".into(), "<@333>".into()));
 }
 
 #[test]

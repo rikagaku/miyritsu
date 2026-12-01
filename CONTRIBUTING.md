@@ -146,6 +146,9 @@ Common types: `feat`, `fix`, `refactor`, `docs`, `build`, `chore`, `test`, `ci`.
   never `unwrap()` on user input, filesystem, or network results.
 - Always localize user-facing strings (`locales/*.yml`, en-US and pt-BR).
   Command descriptions must fit Discord's 100-character limit.
+- Interpolation in locales is rust-i18n syntax: **`%{name}`**, not `{name}`.
+  A plain `{name}` is emitted verbatim (the placeholder never gets replaced),
+  which is why every placeholder in `locales/` uses the percent form.
 - Document public items with `///` doc comments — `cargo doc` must stay clean.
 - Add tests for behavior you introduce; unit tests live next to the code,
   integration tests in `src/tests/`.

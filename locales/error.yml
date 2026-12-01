@@ -17,8 +17,8 @@ command.only_server:
     en: "This command can only be used in a server!"
 
 log.current.gateway_heartbeat:
-    en: "The current gateway heartbeat is ${heartbeat}ms!"
-    pt-BR: "O gateway heartbeat atual é ${heartbeat}ms!"
+    en: "The current gateway heartbeat is $%{heartbeat}ms!"
+    pt-BR: "O gateway heartbeat atual é $%{heartbeat}ms!"
 
 
 reply.kick.success:
@@ -38,12 +38,12 @@ reply.permission.denied:
     pt-BR: "Você não tem permissão para usar este comando."
 
 reply.punishment.success:
-    en: "User has been {action} (case #{case})."
-    pt-BR: "Usuário foi {action} (caso #{case})."
+    en: "User has been %{action} (case #%{case})."
+    pt-BR: "Usuário foi %{action} (caso #%{case})."
 
 reply.case.not_found:
-    en: "Case #{case} was not found."
-    pt-BR: "O caso #{case} não foi encontrado."
+    en: "Case #%{case} was not found."
+    pt-BR: "O caso #%{case} não foi encontrado."
 reply.punishment.cannot_undo:
     en: "You can't undo an undo."
     pt-BR: "Você não pode revogar uma revogação."
@@ -51,62 +51,62 @@ reply.punishment.undone:
     en: "Punishment undone."
     pt-BR: "Punição revogada."
 reply.punishment.reason_updated:
-    en: "Reason of case #{case} updated."
-    pt-BR: "Motivo do caso #{case} atualizado."
+    en: "Reason of case #%{case} updated."
+    pt-BR: "Motivo do caso #%{case} atualizado."
 
 reply.clear.done:
-    en: "Deleted {deleted} message(s) from {user}."
-    pt-BR: "Apagadas {deleted} mensagem(ns) de {user}."
+    en: "Deleted %{deleted} message(s) from %{user}."
+    pt-BR: "Apagadas %{deleted} mensagem(ns) de %{user}."
 
 reply.feedback.thanks:
     en: "Thanks for the feedback! It was sent to the developers."
     pt-BR: "Obrigado pelo feedback! Ele foi enviado aos desenvolvedores."
 
 reply.autoreport.created:
-    en: "Preset `{name}` created."
-    pt-BR: "Preset `{name}` criado."
+    en: "Preset `%{name}` created."
+    pt-BR: "Preset `%{name}` criado."
 reply.autoreport.updated:
-    en: "Preset `{name}` updated."
-    pt-BR: "Preset `{name}` atualizado."
+    en: "Preset `%{name}` updated."
+    pt-BR: "Preset `%{name}` atualizado."
 reply.autoreport.removed:
-    en: "Preset `{name}` removed."
-    pt-BR: "Preset `{name}` removido."
+    en: "Preset `%{name}` removed."
+    pt-BR: "Preset `%{name}` removido."
 
 reply.config.command_permissions:
-    en: "Permissions of `{command}` are now {allowed}."
-    pt-BR: "As permissões de `{command}` agora são {allowed}."
+    en: "Permissions of `%{command}` are now %{allowed}."
+    pt-BR: "As permissões de `%{command}` agora são %{allowed}."
 
 reply.config.log_channel:
-    en: "Log events will be published to {channel}."
-    pt-BR: "Os eventos de log serão publicados em {channel}."
+    en: "Log events will be published to %{channel}."
+    pt-BR: "Os eventos de log serão publicados em %{channel}."
 
 reply.autoemote.created:
-    en: "Autoemote preset `{name}` created."
-    pt-BR: "Preset de autoemote `{name}` criado."
+    en: "Autoemote preset `%{name}` created."
+    pt-BR: "Preset de autoemote `%{name}` criado."
 reply.autoemote.updated:
-    en: "Autoemote preset `{name}` updated."
-    pt-BR: "Preset de autoemote `{name}` atualizado."
+    en: "Autoemote preset `%{name}` updated."
+    pt-BR: "Preset de autoemote `%{name}` atualizado."
 reply.autoemote.removed:
-    en: "Autoemote preset `{name}` removed."
-    pt-BR: "Preset de autoemote `{name}` removido."
+    en: "Autoemote preset `%{name}` removed."
+    pt-BR: "Preset de autoemote `%{name}` removido."
 
 reply.movecontent.canceled:
     en: "Move canceled."
     pt-BR: "Movimentação cancelada."
 reply.movecontent.done:
-    en: "Done: {files} file(s) moved, {skipped} message(s) without files, {failures} failure(s)."
-    pt-BR: "Concluído: {files} arquivo(s) movido(s), {skipped} mensagem(ns) sem arquivos, {failures} falha(s)."
+    en: "Done: %{files} file(s) moved, %{skipped} message(s) without files, %{failures} failure(s)."
+    pt-BR: "Concluído: %{files} arquivo(s) movido(s), %{skipped} mensagem(ns) sem arquivos, %{failures} falha(s)."
 
 reply.prevent.default_reason:
     en: "Preventive measure, no reason given."
     pt-BR: "Medida preventiva, motivo não informado."
 
 reply.autoreport.reverted:
-    en: "Report reverted on preset `{name}`; the message can be reported again."
-    pt-BR: "Report revertido no preset `{name}`; a mensagem pode ser reportada novamente."
+    en: "Report reverted on preset `%{name}`; the message can be reported again."
+    pt-BR: "Report revertido no preset `%{name}`; a mensagem pode ser reportada novamente."
 reply.autoreport.not_reported:
-    en: "That message was not reported in preset `{name}`."
-    pt-BR: "Essa mensagem não foi reportada no preset `{name}`."
+    en: "That message was not reported in preset `%{name}`."
+    pt-BR: "Essa mensagem não foi reportada no preset `%{name}`."
 reply.autoreport.invalid_message_id:
     en: "Invalid message id. Send the id or a message link."
     pt-BR: "Id de mensagem inválido. Envie o id ou um link de mensagem."
@@ -115,8 +115,8 @@ reply.autoreport.no_preset_for_chat:
     en: "No report preset watches that channel."
     pt-BR: "Nenhum preset de report vigia esse canal."
 reply.autoreport.already_reported:
-    en: "That message was already reported in preset `{name}`."
-    pt-BR: "Essa mensagem já foi reportada no preset `{name}`."
+    en: "That message was already reported in preset `%{name}`."
+    pt-BR: "Essa mensagem já foi reportada no preset `%{name}`."
 reply.autoreport.reported:
-    en: "Message reported in preset `{name}`."
-    pt-BR: "Mensagem reportada no preset `{name}`."
+    en: "Message reported in preset `%{name}`."
+    pt-BR: "Mensagem reportada no preset `%{name}`."

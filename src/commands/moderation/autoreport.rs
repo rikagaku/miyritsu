@@ -33,13 +33,13 @@ fn describe(presets: &[crate::db::domain::AutoReportPreset]) -> serenity::Create
 
     let mut description = String::new();
     for preset in presets {
-        description.push_str(&format!(
-            "### {}\n**Chat**: <#{}>\n**Log**: <#{}>\n**Emoji**: {}\n**Reportados**: {}\n\n",
-            preset.name,
-            preset.chat_id,
-            preset.log_chat_id,
-            preset.emoji,
-            preset.already_reported.len()
+        description.push_str(&t!(
+            "autoreport.describe.entry",
+            name = preset.name,
+            chat = preset.chat_id,
+            log = preset.log_chat_id,
+            emoji = preset.emoji,
+            reported = preset.already_reported.len()
         ));
     }
 
@@ -344,8 +344,41 @@ fn localize(err: BotErr) -> BotErr {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_message_ref, resolve_channel, MessageRef};
+    use super::{describe, parse_message_ref, resolve_channel, MessageRef};
+    use crate::db::domain::PresetKind;
     use serenity::all::ChannelId;
+
+    fn preset(name: &str) -> crate::db::domain::AutoReportPreset {
+        crate::db::domain::AutoReportPreset {
+            id: "1".into(),
+            guild_id: "g".into(),
+            name: name.into(),
+            kind: PresetKind::Report,
+            chat_id: "100".into(),
+            log_chat_id: "200".into(),
+            emoji: "⭐".into(),
+            emoji_id: None,
+            custom_emoji: false,
+            react_new_messages: true,
+            already_reported: vec!["m1".into()],
+        }
+    }
+
+    #[test]
+    fn describe_reports_when_there_are_no_presets() {
+        let json = serde_json::to_value(describe(&[])).unwrap();
+        assert_eq!(json["description"], "No presets configured.");
+    }
+
+    #[test]
+    fn describe_lists_each_preset_with_its_report_count() {
+        let json = serde_json::to_value(describe(&[preset("main")])).unwrap();
+        let description = json["description"].as_str().unwrap();
+        assert!(description.contains("main"));
+        assert!(description.contains("<#100>"));
+        assert!(description.contains("<#200>"));
+        assert!(description.contains("Reported"));
+    }
 
     #[test]
     fn accepts_a_raw_id_without_a_channel() {

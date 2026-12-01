@@ -42,14 +42,21 @@ pub fn sanitize(message: &str) -> Result<String, BotErr> {
 /// Render the DM sent to the developer for a stored feedback.
 pub fn developer_message(feedback: &Feedback, guild_name: Option<&str>) -> String {
     let origin = match (&feedback.guild_id, guild_name) {
-        (Some(_), Some(name)) => format!("servidor **{name}**"),
-        (Some(id), None) => format!("servidor `{id}`"),
-        (None, _) => "mensagem direta".to_string(),
+        (Some(_), Some(name)) => t!("log.feedback.origin.guild", name = name).to_string(),
+        (Some(id), None) => t!("log.feedback.origin.guild_id", id = id).to_string(),
+        (None, _) => t!("log.feedback.origin.dm").to_string(),
     };
 
+    // The user's text is appended verbatim: it must never be treated as a
+    // translation template (a `%` in it would otherwise be interpreted).
     format!(
-        "**Novo feedback** de <@{}> ({origin})\n\n{}",
-        feedback.author_id, feedback.message
+        "{}\n\n{}",
+        t!(
+            "log.feedback.developer",
+            author = feedback.author_id,
+            origin = origin
+        ),
+        feedback.message
     )
 }
 
@@ -189,7 +196,7 @@ mod tests {
             guild_id: None,
             ..named
         };
-        assert!(developer_message(&dm, None).contains("mensagem direta"));
+        assert!(developer_message(&dm, None).contains("direct message"));
     }
 
     #[tokio::test]
