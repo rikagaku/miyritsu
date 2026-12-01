@@ -89,3 +89,11 @@ topcase.digest.header:
     en: "**Topcase `%{topic}`** — %{count} case(s)"
 topcase.digest.entry:
     en: "- **#%{case}** `%{kind}` — <@%{user}> by <@%{moderator}>: %{reason}"
+pearl.embed.title:
+    en: "Pearl from the past"
+pearl.embed.author:
+    en: "Author"
+pearl.embed.jump:
+    en: "Jump"
+pearl.embed.jump_link:
+    en: "open original"

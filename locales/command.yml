@@ -726,3 +726,21 @@ command.topcase.rename.title.name:
 command.topcase.rename.title.description:
     en: "New thread title."
     pt-BR: "Novo título da thread."
+command.pearl.name:
+    en: "pearl"
+    pt-BR: "pérola"
+command.pearl.description:
+    en: "Resurface a random old meme from a channel."
+    pt-BR: "Traz de volta um meme antigo aleatório de um canal."
+command.pearl.channel.name:
+    en: "channel"
+    pt-BR: "canal"
+command.pearl.channel.description:
+    en: "Channel that holds the community's memes."
+    pt-BR: "Canal que guarda os memes da comunidade."
+command.pearl.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.pearl.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
