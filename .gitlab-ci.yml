@@ -1,11 +1,31 @@
 # Rust CI for the miyritsu rewrite.
 #
 # SQLite is used, so no external database service is required.
+#
+# Storage notes (why this file looks the way it does):
+#
+# - `target/` is NOT cached. It is multi-GB, it changes whenever a dependency
+#   changes, and GitLab keeps one cache per key (the key hashes `Cargo.lock`).
+#   Every lockfile bump therefore leaves a huge cache behind that is never
+#   reused and never expires on its own. Rebuilding is cheaper than that.
+# - Only the cargo registry (`$CARGO_HOME`) is cached: small and stable.
+# - A single `.pre` job uploads that cache; every other job only pulls, so the
+#   archive is written once per pipeline instead of by every compiling job.
 
 stages:
   - lint
   - test
   - build
+
+variables:
+  CARGO_TERM_COLOR: always
+  CARGO_HOME: "$CI_PROJECT_DIR/.cargo"
+  RUSTFLAGS: "-D warnings"
+  DATABASE_URL: "sqlite::memory:"
+  # Incremental builds bloat target/ and are useless in CI.
+  CARGO_INCREMENTAL: "0"
+  # Shallow clone: the pipeline does not need the full git history.
+  GIT_DEPTH: "20"
 
 default:
   # sqlx 0.9 declares rust-version = 1.94, so the toolchain must be >= 1.94.
@@ -16,24 +36,42 @@ default:
   before_script:
     # libsqlite3-dev is required by libsqlite3-sys (SQLite backend).
     - apt-get update -qq
-    - apt-get install -y -qq pkg-config libssl-dev libsqlite3-dev git > /dev/null
+    - apt-get install -y -qq --no-install-recommends pkg-config libssl-dev libsqlite3-dev git > /dev/null
     - rustc --version && cargo --version
+  # Only the registry is cached, keyed on the lockfile. Consumers only pull.
   cache:
     key:
       files:
         - Cargo.lock
     paths:
-      - target/
-      - .cargo/
+      - .cargo/registry/
+      - .cargo/git/
+    policy: pull
 
-variables:
-  CARGO_TERM_COLOR: always
-  CARGO_HOME: "$CI_PROJECT_DIR/.cargo"
-  RUSTFLAGS: "-D warnings"
-  DATABASE_URL: "sqlite::memory:"
+# Fetch crate sources once and publish the cache; consumers only read it.
+cargo-fetch:
+  stage: .pre
+  before_script: []
+  cache:
+    key:
+      files:
+        - Cargo.lock
+    paths:
+      - .cargo/registry/
+      - .cargo/git/
+    policy: pull-push
+  script:
+    - cargo fetch
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "master"
 
 fmt:
   stage: lint
+  # Formatting needs no compilation, native libs or cargo cache.
+  cache: {}
+  before_script: []
   script:
     - rustup component add rustfmt
     - cargo fmt --all -- --check
@@ -69,7 +107,9 @@ build:
   artifacts:
     paths:
       - target/release/miyritsu
-    expire_in: 1 week
+    # Shorter retention: the binary is small, but don't keep a copy per
+    # pipeline for a whole week.
+    expire_in: 3 days
   rules:
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "master"
