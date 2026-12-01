@@ -6,12 +6,13 @@ use dotenv::dotenv;
 use handlers::error::BotErr;
 use poise::serenity_prelude as serenity;
 
-use serenity::all::{ApplicationId, ClientBuilder, GatewayIntents, GuildId};
+use serenity::all::{ClientBuilder, GuildId};
 use std::env;
 
 mod commands;
 mod db;
 mod handlers;
+mod startup;
 mod tests;
 mod utils;
 
@@ -27,55 +28,128 @@ pub type Context<'a> = poise::Context<'a, BotData, BotErr>;
 
 rust_i18n::i18n!();
 
-#[tokio::main]
-async fn main() {
-    dotenv().ok();
-    handlers::log::init();
+/// Authorization check shared by every command.
+async fn command_check(ctx: poise::Context<'_, BotData, BotErr>) -> Result<bool, BotErr> {
+    let Some(guild_id) = ctx.guild_id() else {
+        return Ok(true);
+    };
+    let Some(member) = ctx.author_member().await else {
+        return Ok(true);
+    };
 
-    let intents = GatewayIntents::GUILDS
-        | GatewayIntents::GUILD_MESSAGES
-        | GatewayIntents::GUILD_MESSAGE_REACTIONS
-        | GatewayIntents::GUILD_EMOJIS_AND_STICKERS
-        | GatewayIntents::MESSAGE_CONTENT
-        | GatewayIntents::DIRECT_MESSAGES
-        | GatewayIntents::DIRECT_MESSAGE_REACTIONS;
+    let is_admin = member
+        .permissions
+        .map(|p| p.administrator())
+        .unwrap_or(false);
+    let roles: Vec<String> = member.roles.iter().map(|r| r.get().to_string()).collect();
 
-    let token = env::var("TOKEN").expect("Expected a token");
-    let app_id: ApplicationId = env::var("CLIENT_ID")
-        .expect("Expected a client id")
-        .parse()
-        .expect("CLIENT_ID must be a valid application id");
-    let database_url =
-        env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://miyritsu.db".to_string());
-    let development_guild = env::var("GUILD_ID")
-        .ok()
-        .and_then(|id| id.parse::<u64>().ok())
-        .map(GuildId::new);
-    let developer_id = env::var("DEVELOPER_ID")
-        .ok()
-        .and_then(|id| id.parse::<u64>().ok())
-        .map(serenity::UserId::new);
+    // Scope the lock so the guard never crosses an await point.
+    let allowed = {
+        let permissions = ctx.data().permissions.clone();
+        let permissions = permissions.read().unwrap_or_else(|e| e.into_inner());
+        permissions.is_allowed(
+            &guild_id.get().to_string(),
+            &ctx.command().name,
+            &roles,
+            is_admin,
+        )
+    };
 
-    env::remove_var("TOKEN");
-    env::remove_var("CLIENT_ID");
+    if !allowed {
+        let _ = ctx.say(t!("reply.permission.denied").to_string()).await;
+    }
 
-    let pool = db::sqlite::connect(&database_url)
-        .await
-        .expect("failed to open the database");
-    let repositories = db::build_sqlite_repositories(pool);
+    Ok(allowed)
+}
 
-    let permissions_path =
-        env::var("PERMISSIONS_FILE").unwrap_or_else(|_| "permissions.json".to_string());
-    let permissions = handlers::permission::PermissionsHandler::load_from(&permissions_path)
-        .expect("failed to load permissions.json");
-    let permissions = std::sync::Arc::new(std::sync::RwLock::new(permissions));
-    let check_permissions = permissions.clone();
+/// Register commands with Discord (in the dev guild, or globally).
+async fn register(
+    ctx: &serenity::Context,
+    framework: &poise::Framework<BotData, BotErr>,
+    development_guild: Option<GuildId>,
+) -> Result<(), BotErr> {
+    match development_guild {
+        Some(guild_id) => {
+            poise::builtins::register_in_guild(ctx, &framework.options().commands, guild_id)
+                .await?;
+        }
+        None => poise::builtins::register_globally(ctx, &framework.options().commands).await?,
+    }
 
-    let get_commands = commands::get_commands();
-    let commands = handlers::i18n::I18nHandler::internationalize_slash(get_commands);
-    let command_names: Vec<String> = commands.iter().map(|c| c.name.clone()).collect();
+    Ok(())
+}
 
-    let framework = poise::Framework::<BotData, BotErr>::builder()
+/// Ensure the guild and its command permission rows exist.
+async fn sync_guild_permissions(
+    repositories: &db::repository::Repositories,
+    guild_id: &str,
+    names: &[String],
+) -> Result<(), BotErr> {
+    repositories.guilds.upsert(guild_id, "").await?;
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    repositories.permissions.ensure(guild_id, &names).await
+}
+
+/// Everything the setup closure needs, moved in as a single value.
+struct SetupState {
+    development_guild: Option<GuildId>,
+    developer_id: Option<serenity::UserId>,
+    repositories: db::repository::Repositories,
+    permissions: std::sync::Arc<std::sync::RwLock<handlers::permission::PermissionsHandler>>,
+    command_names: Vec<String>,
+}
+
+/// Register commands and sync permission rows on startup.
+async fn setup(
+    ctx: &serenity::Context,
+    framework: &poise::Framework<BotData, BotErr>,
+    state: SetupState,
+) -> Result<BotData, BotErr> {
+    register(ctx, framework, state.development_guild).await?;
+
+    if let Some(guild_id) = state.development_guild {
+        sync_guild_permissions(
+            &state.repositories,
+            &guild_id.to_string(),
+            &state.command_names,
+        )
+        .await?;
+    }
+
+    // Collect the sync work while holding the lock, then release it.
+    let registry = {
+        let guard = state.permissions.read().unwrap_or_else(|e| e.into_inner());
+        guard.entries()
+    };
+    for (guild_id, names) in registry {
+        sync_guild_permissions(&state.repositories, &guild_id, &names).await?;
+    }
+
+    Ok(BotData {
+        repositories: state.repositories,
+        developer_id: state.developer_id,
+        permissions: state.permissions,
+    })
+}
+
+/// Build the poise framework: options, setup closure and command sync.
+fn build_framework(
+    development_guild: Option<GuildId>,
+    developer_id: Option<serenity::UserId>,
+    repositories: db::repository::Repositories,
+    permissions: std::sync::Arc<std::sync::RwLock<handlers::permission::PermissionsHandler>>,
+    commands: Vec<poise::Command<BotData, BotErr>>,
+    command_names: Vec<String>,
+) -> poise::Framework<BotData, BotErr> {
+    let setup_state = SetupState {
+        development_guild,
+        developer_id,
+        repositories,
+        permissions,
+        command_names,
+    };
+
+    poise::Framework::<BotData, BotErr>::builder()
         .options(poise::FrameworkOptions {
             commands,
             prefix_options: poise::PrefixFrameworkOptions {
@@ -89,42 +163,7 @@ async fn main() {
                     Ok(())
                 })
             },
-            command_check: Some(|ctx| {
-                Box::pin(async move {
-                    let Some(guild_id) = ctx.guild_id() else {
-                        return Ok(true);
-                    };
-                    let member = ctx.author_member().await;
-                    let Some(member) = member else {
-                        return Ok(true);
-                    };
-
-                    let is_admin = member
-                        .permissions
-                        .map(|p| p.administrator())
-                        .unwrap_or(false);
-                    let roles: Vec<String> =
-                        member.roles.iter().map(|r| r.get().to_string()).collect();
-
-                    // Scope the lock so the guard never crosses an await point.
-                    let allowed = {
-                        let permissions = ctx.data().permissions.clone();
-                        let permissions = permissions.read().unwrap_or_else(|e| e.into_inner());
-                        permissions.is_allowed(
-                            &guild_id.get().to_string(),
-                            &ctx.command().name,
-                            &roles,
-                            is_admin,
-                        )
-                    };
-
-                    if !allowed {
-                        let _ = ctx.say(t!("reply.permission.denied").to_string()).await;
-                    }
-
-                    Ok(allowed)
-                })
-            }),
+            command_check: Some(|ctx| Box::pin(command_check(ctx))),
             on_error: |error| {
                 Box::pin(async move {
                     handlers::error_hook::handle(error).await;
@@ -132,48 +171,48 @@ async fn main() {
             },
             ..Default::default()
         })
-        .setup(move |ctx, _ready, framework| {
-            let check_permissions = check_permissions.clone();
-            Box::pin(async move {
-                if let Some(guild_id) = development_guild {
-                    poise::builtins::register_in_guild(
-                        ctx,
-                        &framework.options().commands,
-                        guild_id,
-                    )
-                    .await?;
-                } else {
-                    poise::builtins::register_globally(ctx, &framework.options().commands).await?;
-                }
+        .setup(move |ctx, _ready, framework| Box::pin(setup(ctx, framework, setup_state)))
+        .build()
+}
 
-                // Make sure every command has a permission entry for the guild.
-                if let Some(guild_id) = development_guild {
-                    let guild = guild_id.to_string();
-                    repositories.guilds.upsert(&guild, "").await?;
-                    let names: Vec<&str> = command_names.iter().map(String::as_str).collect();
-                    repositories.permissions.ensure(&guild, &names).await?;
-                }
-                // Collect the sync work while holding the lock, then await.
-                let registry = {
-                    let guard = check_permissions.read().unwrap_or_else(|e| e.into_inner());
-                    guard.entries()
-                };
-                for (guild_id, names) in registry {
-                    repositories.guilds.upsert(&guild_id, "").await?;
-                    let names: Vec<&str> = names.iter().map(String::as_str).collect();
-                    repositories.permissions.ensure(&guild_id, &names).await?;
-                }
+#[tokio::main]
+async fn main() {
+    dotenv().ok();
+    handlers::log::init();
 
-                Ok(BotData {
-                    repositories,
-                    developer_id,
-                    permissions,
-                })
-            })
-        })
-        .build();
+    let env_values: std::collections::HashMap<String, String> = env::vars().collect();
+    let startup::Startup {
+        token,
+        app_id,
+        database_url,
+        development_guild,
+        developer_id,
+    } = startup::from_lookup(|key| env_values.get(key).cloned());
 
-    let mut discord_client = ClientBuilder::new(&token, intents)
+    let pool = db::sqlite::connect(&database_url)
+        .await
+        .expect("failed to open the database");
+    let repositories = db::build_sqlite_repositories(pool);
+
+    let permissions_path =
+        env::var("PERMISSIONS_FILE").unwrap_or_else(|_| "permissions.json".to_string());
+    let loaded = handlers::permission::PermissionsHandler::load_from(&permissions_path)
+        .expect("failed to load permissions.json");
+    let permissions = std::sync::Arc::new(std::sync::RwLock::new(loaded));
+
+    let commands = handlers::i18n::I18nHandler::internationalize_slash(commands::get_commands());
+    let command_names: Vec<String> = commands.iter().map(|c| c.name.clone()).collect();
+
+    let framework = build_framework(
+        development_guild,
+        developer_id,
+        repositories,
+        permissions,
+        commands,
+        command_names,
+    );
+
+    let mut discord_client = ClientBuilder::new(&token, startup::gateway_intents())
         .framework(framework)
         .application_id(app_id)
         .status(serenity::OnlineStatus::Online)
