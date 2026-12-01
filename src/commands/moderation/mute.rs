@@ -1,0 +1,62 @@
+use poise::Context;
+use serenity::all::{GuildId, User};
+
+use crate::{
+    db::domain::PunishmentType,
+    handlers::{error::BotErr, punishment::PunishmentHandler},
+    utils::{duration, matchs},
+    BotData,
+};
+
+/// Timeout the member and record a mute case. Returns the case number.
+pub async fn action(
+    ctx: Context<'_, BotData, BotErr>,
+    guild_id: GuildId,
+    user: &User,
+    reason: String,
+    limit: &str,
+) -> Result<i64, BotErr> {
+    let created_at = ctx.created_at().to_utc();
+    let expires_at = duration::expiration(created_at, limit)?;
+    let http = ctx.http();
+
+    let mut member = guild_id.member(&http, user.id).await?;
+    member
+        .disable_communication_until_datetime(&http, expires_at.into())
+        .await?;
+
+    let case = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone())
+        .add(
+            user.id,
+            ctx.author().id,
+            PunishmentType::Mute,
+            reason,
+            created_at,
+            expires_at,
+        )
+        .await?;
+
+    Ok(case.case)
+}
+
+/// Mute a user for a given limit and reason.
+#[poise::command(slash_command, guild_only, required_permissions = "MODERATE_MEMBERS")]
+pub async fn mute(
+    ctx: Context<'_, BotData, BotErr>,
+    #[description = "Who do you want to mute?"] user: User,
+    #[description = "Why mute them?"] reason: String,
+    #[description = "How long (e.g. 1h, 2d)"] limit: String,
+    #[description = "Hide the reply?"] ephemeral: Option<bool>,
+) -> Result<(), BotErr> {
+    matchs::ephemeral(&ctx, ephemeral).await?;
+
+    let error_msg = t!("use.command.only_server").to_string();
+    let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
+
+    let case = action(ctx, guild_id, &user, reason, &limit).await?;
+
+    ctx.say(t!("reply.punishment.success", case = case, action = "mute"))
+        .await?;
+
+    Ok(())
+}

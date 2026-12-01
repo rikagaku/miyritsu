@@ -1,0 +1,11 @@
+target/
+.git/
+.commandcode/
+.vscode/
+docs/
+.env
+.env.*
+*.db
+*.db-shm
+*.db-wal
+logs/

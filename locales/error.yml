@@ -1,3 +1,5 @@
+_version: 2
+
 syntax.limit.end_operators:
     en: "You are using operators in the end of the `limit` parameter!"
     pt-BR: "Você está usando operadores no fim do parâmetro `limit`!"
@@ -21,3 +23,68 @@ log.current.gateway_heartbeat:
 
 reply.kick.success:
     en: "User has been kicked!"
+reply.prevent.success:
+    en: "User has been prevented!"
+    pt-BR: "Usuário foi prevenido!"
+reply.internal_error:
+    en: "Something went wrong. The developer has been notified."
+    pt-BR: "Algo deu errado. O desenvolvedor foi avisado."
+use.command.only_server:
+    en: "This command can only be used in a server!"
+    pt-BR: "Este comando só pode ser usado em um servidor!"
+
+reply.permission.denied:
+    en: "You don't have permission to use this command."
+    pt-BR: "Você não tem permissão para usar este comando."
+
+reply.punishment.success:
+    en: "User has been {action} (case #{case})."
+    pt-BR: "Usuário foi {action} (caso #{case})."
+
+reply.case.not_found:
+    en: "Case #{case} was not found."
+    pt-BR: "O caso #{case} não foi encontrado."
+reply.punishment.cannot_undo:
+    en: "You can't undo an undo."
+    pt-BR: "Você não pode revogar uma revogação."
+reply.punishment.undone:
+    en: "Punishment undone."
+    pt-BR: "Punição revogada."
+reply.punishment.reason_updated:
+    en: "Reason of case #{case} updated."
+    pt-BR: "Motivo do caso #{case} atualizado."
+
+reply.autoreport.created:
+    en: "Preset `{name}` created."
+    pt-BR: "Preset `{name}` criado."
+reply.autoreport.updated:
+    en: "Preset `{name}` updated."
+    pt-BR: "Preset `{name}` atualizado."
+reply.autoreport.removed:
+    en: "Preset `{name}` removed."
+    pt-BR: "Preset `{name}` removido."
+
+reply.config.command_permissions:
+    en: "Permissions of `{command}` are now {allowed}."
+    pt-BR: "As permissões de `{command}` agora são {allowed}."
+
+reply.autoemote.created:
+    en: "Autoemote preset `{name}` created."
+    pt-BR: "Preset de autoemote `{name}` criado."
+reply.autoemote.updated:
+    en: "Autoemote preset `{name}` updated."
+    pt-BR: "Preset de autoemote `{name}` atualizado."
+reply.autoemote.removed:
+    en: "Autoemote preset `{name}` removed."
+    pt-BR: "Preset de autoemote `{name}` removido."
+
+reply.movecontent.canceled:
+    en: "Move canceled."
+    pt-BR: "Movimentação cancelada."
+reply.movecontent.done:
+    en: "Done: {files} file(s) moved, {skipped} message(s) without files, {failures} failure(s)."
+    pt-BR: "Concluído: {files} arquivo(s) movido(s), {skipped} mensagem(ns) sem arquivos, {failures} falha(s)."
+
+reply.prevent.default_reason:
+    en: "Preventive measure, no reason given."
+    pt-BR: "Medida preventiva, motivo não informado."

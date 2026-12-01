@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+
+# Development image: keeps the full Rust toolchain so the source can be
+# rebuilt inside the container. Production builds use ./Dockerfile.
+
+FROM rust:1.99-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        pkg-config libssl-dev libsqlite3-dev git procps gdb lldb \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -r miyritsu \
+    && useradd -r -g miyritsu -m -d /app miyritsu
+
+WORKDIR /app
+
+ENV TERM=xterm \
+    FORCE_COLOR=true \
+    RUST_LOG=debug
+
+USER miyritsu
