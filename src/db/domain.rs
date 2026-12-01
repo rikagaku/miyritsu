@@ -73,6 +73,8 @@ pub struct CommandPermission {
 pub struct Guild {
     pub id: String,
     pub name: String,
+    /// Channel where log events are published, when configured.
+    pub log_channel_id: Option<String>,
 }
 
 /// A Discord user known to the bot.

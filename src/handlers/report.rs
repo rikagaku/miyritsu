@@ -3,6 +3,7 @@
 
 use poise::serenity_prelude as serenity;
 use serenity::all::{ChannelId, CreateEmbed, CreateMessage, MessageId, UserId};
+use std::sync::Arc;
 use tracing::{debug, warn};
 
 use crate::{
@@ -202,16 +203,37 @@ pub async fn handle_report(
 
 /// Convenience used by the event router.
 pub async fn handle_reaction(
-    http: &serenity::Http,
-    _data: &BotData,
+    http: Arc<serenity::Http>,
+    data: &BotData,
     preset: &AutoReportPreset,
     reporter: UserId,
     message_id: MessageId,
     channel_id: ChannelId,
 ) {
-    if let Err(err) = handle_report(http, preset, reporter, message_id, channel_id).await {
-        crate::handlers::log::report(Some(http), None, &err).await;
+    if let Some(guild_id) = guild_id_from(&preset.guild_id) {
+        if let Ok(message) = channel_id.message(http.as_ref(), message_id).await {
+            crate::handlers::event_log::emit(
+                http.clone(),
+                data,
+                guild_id,
+                crate::handlers::event_log::LogEvent::Report {
+                    preset: preset.name.clone(),
+                    reporter: reporter.get().to_string(),
+                    message_link: message.link(),
+                },
+            )
+            .await;
+        }
     }
+
+    if let Err(err) = handle_report(http.as_ref(), preset, reporter, message_id, channel_id).await {
+        crate::handlers::log::report(Some(http.as_ref()), None, &err).await;
+    }
+}
+
+/// Parse a stored guild id into a `GuildId`.
+fn guild_id_from(raw: &str) -> Option<serenity::all::GuildId> {
+    raw.parse::<u64>().ok().map(serenity::all::GuildId::new)
 }
 
 #[cfg(test)]
@@ -237,5 +259,12 @@ mod tests {
         let prompt = reason_prompt("someone");
         assert!(prompt.contains("someone"));
         assert!(prompt.contains(&MAX_REASON_LEN.to_string()));
+    }
+
+    #[test]
+    fn parses_stored_guild_ids() {
+        assert_eq!(guild_id_from("42").map(|id| id.get()), Some(42));
+        assert_eq!(guild_id_from("not-a-number"), None);
+        assert_eq!(guild_id_from(""), None);
     }
 }

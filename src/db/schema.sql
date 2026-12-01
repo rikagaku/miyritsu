@@ -4,8 +4,9 @@
 -- no SQLite-only types in the domain, integer milliseconds for time.
 
 CREATE TABLE IF NOT EXISTS guilds (
-    id   TEXT PRIMARY KEY,
-    name TEXT NOT NULL
+    id              TEXT PRIMARY KEY,
+    name            TEXT NOT NULL,
+    log_channel_id  TEXT -- nullable: guilds without a log channel
 );
 
 CREATE TABLE IF NOT EXISTS users (

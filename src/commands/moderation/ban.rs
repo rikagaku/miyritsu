@@ -28,11 +28,25 @@ pub async fn action(
             user.id,
             ctx.author().id,
             PunishmentType::Ban,
-            reason,
+            reason.clone(),
             created_at,
             expires_at,
         )
         .await?;
+
+    crate::handlers::event_log::emit(
+        ctx.serenity_context().http.clone(),
+        ctx.data(),
+        guild_id,
+        crate::handlers::event_log::LogEvent::CaseOpened {
+            case: case.case,
+            kind: PunishmentType::Ban.to_string(),
+            user: user.id.get().to_string(),
+            moderator: ctx.author().id.get().to_string(),
+            reason,
+        },
+    )
+    .await;
 
     Ok(case.case)
 }

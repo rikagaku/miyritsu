@@ -395,6 +395,25 @@ command.config.command_permissions.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
 
+command.config.log_channel.name:
+    en: "log-channel"
+    pt-BR: "canal-de-log"
+command.config.log_channel.description:
+    en: "Choose where log events are published."
+    pt-BR: "Escolhe onde os eventos de log são publicados."
+command.config.log_channel.channel.name:
+    en: "channel"
+    pt-BR: "canal"
+command.config.log_channel.channel.description:
+    en: "Channel to publish log events to."
+    pt-BR: "Canal que recebe os eventos de log."
+command.config.log_channel.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.config.log_channel.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
 command.autoemote.name:
     en: "autoemote"
     pt-BR: "autoemoji"

@@ -120,7 +120,7 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
     }
 
     crate::handlers::report::handle_reaction(
-        &ctx.http,
+        ctx.http.clone(),
         data,
         &preset_data,
         event.user_id,

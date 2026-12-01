@@ -16,6 +16,8 @@ pub trait GuildRepository: Send + Sync {
     /// Insert the guild or update its name.
     async fn upsert(&self, id: &str, name: &str) -> Result<Guild, BotErr>;
     async fn find(&self, id: &str) -> Result<Option<Guild>, BotErr>;
+    /// Set (or clear, with `None`) the guild's log channel.
+    async fn set_log_channel(&self, id: &str, channel_id: Option<&str>) -> Result<(), BotErr>;
 }
 
 /// Known Discord users.

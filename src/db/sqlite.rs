@@ -71,7 +71,31 @@ pub async fn connect(url: &str) -> Result<SqlitePool, BotErr> {
         })?;
     }
 
+    migrate_log_channel(&pool).await?;
+
     Ok(pool)
+}
+
+/// Add `guilds.log_channel_id` to databases created before the column existed.
+///
+/// `CREATE TABLE IF NOT EXISTS` does not alter an existing table, so a
+/// database from an older version would miss the column.
+async fn migrate_log_channel(pool: &SqlitePool) -> Result<(), BotErr> {
+    let columns = sqlx::query("PRAGMA table_info(guilds)")
+        .fetch_all(pool)
+        .await?;
+
+    let has_column = columns
+        .iter()
+        .any(|row| row.get::<String, _>("name") == "log_channel_id");
+
+    if !has_column {
+        sqlx::query("ALTER TABLE guilds ADD COLUMN log_channel_id TEXT")
+            .execute(pool)
+            .await?;
+    }
+
+    Ok(())
 }
 
 fn to_millis(dt: DateTime<Utc>) -> i64 {
@@ -174,11 +198,12 @@ impl GuildRepository for SqliteGuildRepository {
         Ok(Guild {
             id: id.to_string(),
             name: name.to_string(),
+            log_channel_id: None,
         })
     }
 
     async fn find(&self, id: &str) -> Result<Option<Guild>, BotErr> {
-        let row = sqlx::query("SELECT id, name FROM guilds WHERE id = ?1")
+        let row = sqlx::query("SELECT id, name, log_channel_id FROM guilds WHERE id = ?1")
             .bind(id)
             .fetch_optional(&self.pool)
             .await?;
@@ -186,7 +211,20 @@ impl GuildRepository for SqliteGuildRepository {
         Ok(row.map(|row| Guild {
             id: row.get("id"),
             name: row.get("name"),
+            log_channel_id: row.get("log_channel_id"),
         }))
+    }
+
+    async fn set_log_channel(&self, id: &str, channel_id: Option<&str>) -> Result<(), BotErr> {
+        ensure_guild(&self.pool, id).await?;
+
+        sqlx::query("UPDATE guilds SET log_channel_id = ?2 WHERE id = ?1")
+            .bind(id)
+            .bind(channel_id)
+            .execute(&self.pool)
+            .await?;
+
+        Ok(())
     }
 }
 
