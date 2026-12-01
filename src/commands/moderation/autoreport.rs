@@ -52,7 +52,7 @@ fn describe(presets: &[crate::db::domain::AutoReportPreset]) -> serenity::Create
 #[poise::command(
     slash_command,
     guild_only,
-    subcommands("create", "edit", "remove", "list")
+    subcommands("create", "edit", "remove", "list", "revert")
 )]
 pub async fn autoreport(_ctx: Context<'_>) -> Result<(), BotErr> {
     Ok(())
@@ -163,6 +163,49 @@ pub async fn list(
     Ok(())
 }
 
+/// Reopen a reported message so it can be reported again.
+#[poise::command(slash_command, guild_only, required_permissions = "MODERATE_MEMBERS")]
+pub async fn revert(
+    ctx: Context<'_>,
+    #[description = "Preset name"] name: String,
+    #[description = "Message id (or a message link)"] message_id: String,
+    #[description = "Hide the reply?"] ephemeral: Option<bool>,
+) -> Result<(), BotErr> {
+    matchs::ephemeral(&ctx, ephemeral).await?;
+    let handler = handler(ctx).await?;
+
+    let id = extract_message_id(&message_id).ok_or_else(|| {
+        BotErr::user(
+            t!("reply.autoreport.invalid_message_id").to_string(),
+            ErrorKind::InvalidValue,
+        )
+    })?;
+
+    if handler.revert_report(&name, &id).await.map_err(localize)? {
+        ctx.say(t!("reply.autoreport.reverted", name = name))
+            .await?;
+    } else {
+        ctx.say(t!("reply.autoreport.not_reported", name = name))
+            .await?;
+    }
+
+    Ok(())
+}
+
+/// Accept a raw id or a Discord message link and return the id.
+///
+/// Links look like `https://discord.com/channels/<guild>/<channel>/<message>`.
+fn extract_message_id(input: &str) -> Option<String> {
+    let candidate = input.trim().trim_end_matches('/');
+    let last = candidate.rsplit('/').next().unwrap_or(candidate);
+
+    if !last.is_empty() && last.chars().all(|c| c.is_ascii_digit()) {
+        Some(last.to_string())
+    } else {
+        None
+    }
+}
+
 /// Turn internal validation errors into user-facing errors where appropriate.
 fn localize(err: BotErr) -> BotErr {
     if err.is_user_error() {
@@ -173,4 +216,41 @@ fn localize(err: BotErr) -> BotErr {
         ErrorKind::Other,
         crate::handlers::error::ErrorOrigin::Internal,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::extract_message_id;
+
+    #[test]
+    fn accepts_a_raw_id() {
+        assert_eq!(
+            extract_message_id("123456789").as_deref(),
+            Some("123456789")
+        );
+        assert_eq!(extract_message_id("  42  ").as_deref(), Some("42"));
+    }
+
+    #[test]
+    fn accepts_a_message_link() {
+        assert_eq!(
+            extract_message_id("https://discord.com/channels/1/2/999").as_deref(),
+            Some("999")
+        );
+        // Trailing slash is tolerated.
+        assert_eq!(
+            extract_message_id("https://discord.com/channels/1/2/999/").as_deref(),
+            Some("999")
+        );
+    }
+
+    #[test]
+    fn rejects_non_numeric_input() {
+        assert_eq!(extract_message_id("not-an-id"), None);
+        assert_eq!(
+            extract_message_id("https://discord.com/channels/1/2").as_deref(),
+            Some("2")
+        );
+        assert_eq!(extract_message_id(""), None);
+    }
 }
