@@ -145,3 +145,6 @@ reply.topcase.assigned:
 reply.topcase.renamed:
     en: "Topcase `%{topic}` renamed to **%{title}**."
     pt-BR: "Topcase `%{topic}` renomeado para **%{title}**."
+reply.pearl.empty:
+    en: "That channel has no pearl to show yet."
+    pt-BR: "Esse canal ainda não tem nenhuma pérola para mostrar."
