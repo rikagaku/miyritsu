@@ -98,6 +98,19 @@ impl PresetHandler {
             .collect())
     }
 
+    /// The report preset that watches `chat_id`, if any.
+    pub async fn find_report_by_chat(
+        &self,
+        chat_id: &str,
+    ) -> Result<Option<AutoReportPreset>, BotErr> {
+        Ok(self
+            .repository
+            .list(&self.guild_id)
+            .await?
+            .into_iter()
+            .find(|preset| preset.kind == PresetKind::Report && preset.chat_id == chat_id))
+    }
+
     /// Validate and persist a new preset.
     pub async fn create(&self, new: NewPreset) -> Result<AutoReportPreset, BotErr> {
         validate_name(&new.name)?;

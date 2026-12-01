@@ -52,7 +52,7 @@ fn describe(presets: &[crate::db::domain::AutoReportPreset]) -> serenity::Create
 #[poise::command(
     slash_command,
     guild_only,
-    subcommands("create", "edit", "remove", "list", "revert")
+    subcommands("create", "edit", "remove", "list", "revert", "report")
 )]
 pub async fn autoreport(_ctx: Context<'_>) -> Result<(), BotErr> {
     Ok(())
@@ -174,12 +174,14 @@ pub async fn revert(
     matchs::ephemeral(&ctx, ephemeral).await?;
     let handler = handler(ctx).await?;
 
-    let id = extract_message_id(&message_id).ok_or_else(|| {
-        BotErr::user(
-            t!("reply.autoreport.invalid_message_id").to_string(),
-            ErrorKind::InvalidValue,
-        )
-    })?;
+    let id = parse_message_ref(&message_id)
+        .map(|reference| reference.message_id)
+        .ok_or_else(|| {
+            BotErr::user(
+                t!("reply.autoreport.invalid_message_id").to_string(),
+                ErrorKind::InvalidValue,
+            )
+        })?;
 
     if handler.revert_report(&name, &id).await.map_err(localize)? {
         ctx.say(t!("reply.autoreport.reverted", name = name))
@@ -192,18 +194,126 @@ pub async fn revert(
     Ok(())
 }
 
-/// Accept a raw id or a Discord message link and return the id.
+/// A message reference parsed from user input.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MessageRef {
+    /// Channel from a message link; `None` for a raw message id.
+    pub channel_id: Option<String>,
+    pub message_id: String,
+}
+
+/// Parse a raw message id or a Discord message link.
 ///
 /// Links look like `https://discord.com/channels/<guild>/<channel>/<message>`.
-fn extract_message_id(input: &str) -> Option<String> {
+/// A link yields the channel id; a raw id leaves it unknown so the caller
+/// can fall back to the current channel.
+pub fn parse_message_ref(input: &str) -> Option<MessageRef> {
     let candidate = input.trim().trim_end_matches('/');
-    let last = candidate.rsplit('/').next().unwrap_or(candidate);
 
-    if !last.is_empty() && last.chars().all(|c| c.is_ascii_digit()) {
-        Some(last.to_string())
-    } else {
-        None
+    let id_of = |value: &str| {
+        if !value.is_empty() && value.chars().all(|c| c.is_ascii_digit()) {
+            Some(value.to_string())
+        } else {
+            None
+        }
+    };
+
+    let parts: Vec<&str> = candidate.split('/').filter(|p| !p.is_empty()).collect();
+
+    // Anchor on the `channels` segment so a partial link is not mistaken
+    // for a message: a real link needs guild, channel and message after it.
+    if let Some(anchor) = parts.iter().position(|part| *part == "channels") {
+        let tail = &parts[anchor + 1..];
+        if tail.len() < 3 {
+            return None;
+        }
+        // `<channel>` may be an id or `@me` (DMs); only keep numeric ids.
+        return Some(MessageRef {
+            channel_id: id_of(tail[1]),
+            message_id: id_of(tail[2])?,
+        });
     }
+
+    Some(MessageRef {
+        channel_id: None,
+        message_id: id_of(candidate)?,
+    })
+}
+
+/// Turn a parsed reference into the channel it should be read from.
+pub fn resolve_channel(reference: &MessageRef, fallback: ChannelId) -> ChannelId {
+    reference
+        .channel_id
+        .as_ref()
+        .and_then(|id| id.parse::<u64>().ok())
+        .map(ChannelId::new)
+        .unwrap_or(fallback)
+}
+
+/// Report a specific message through the preset watching its channel.
+#[poise::command(slash_command, guild_only)]
+pub async fn report(
+    ctx: Context<'_>,
+    #[description = "Message id or link to report"] message: String,
+    #[description = "Hide the reply?"] ephemeral: Option<bool>,
+) -> Result<(), BotErr> {
+    matchs::ephemeral(&ctx, ephemeral).await?;
+    let handler = handler(ctx).await?;
+
+    let reference = parse_message_ref(&message).ok_or_else(|| {
+        BotErr::user(
+            t!("reply.autoreport.invalid_message_id").to_string(),
+            ErrorKind::InvalidValue,
+        )
+    })?;
+
+    let channel_id = resolve_channel(&reference, ctx.channel_id());
+    let message_id = serenity::all::MessageId::new(reference.message_id.parse().map_err(|_| {
+        BotErr::user(
+            t!("reply.autoreport.invalid_message_id").to_string(),
+            ErrorKind::InvalidValue,
+        )
+    })?);
+
+    let preset = handler
+        .find_report_by_chat(&channel_id.get().to_string())
+        .await?
+        .ok_or_else(|| {
+            BotErr::user(
+                t!("reply.autoreport.no_preset_for_chat").to_string(),
+                ErrorKind::NotFound,
+            )
+        })?;
+
+    if preset
+        .already_reported
+        .iter()
+        .any(|id| id == &reference.message_id)
+    {
+        ctx.say(t!("reply.autoreport.already_reported", name = preset.name))
+            .await?;
+        return Ok(());
+    }
+
+    ctx.data()
+        .repositories
+        .presets
+        .mark_reported(&preset.guild_id, &preset.name, &reference.message_id)
+        .await?;
+
+    crate::handlers::report::handle_reaction(
+        ctx.serenity_context().http.clone(),
+        ctx.data(),
+        &preset,
+        ctx.author().id,
+        message_id,
+        channel_id,
+    )
+    .await;
+
+    ctx.say(t!("reply.autoreport.reported", name = preset.name))
+        .await?;
+    Ok(())
 }
 
 /// Turn internal validation errors into user-facing errors where appropriate.
@@ -220,37 +330,80 @@ fn localize(err: BotErr) -> BotErr {
 
 #[cfg(test)]
 mod tests {
-    use super::extract_message_id;
+    use super::{parse_message_ref, resolve_channel, MessageRef};
+    use serenity::all::ChannelId;
 
     #[test]
-    fn accepts_a_raw_id() {
+    fn accepts_a_raw_id_without_a_channel() {
         assert_eq!(
-            extract_message_id("123456789").as_deref(),
-            Some("123456789")
+            parse_message_ref("123456789"),
+            Some(MessageRef {
+                channel_id: None,
+                message_id: "123456789".into()
+            })
         );
-        assert_eq!(extract_message_id("  42  ").as_deref(), Some("42"));
-    }
-
-    #[test]
-    fn accepts_a_message_link() {
         assert_eq!(
-            extract_message_id("https://discord.com/channels/1/2/999").as_deref(),
-            Some("999")
-        );
-        // Trailing slash is tolerated.
-        assert_eq!(
-            extract_message_id("https://discord.com/channels/1/2/999/").as_deref(),
-            Some("999")
+            parse_message_ref("  42  ").unwrap().message_id,
+            "42".to_string()
         );
     }
 
     #[test]
-    fn rejects_non_numeric_input() {
-        assert_eq!(extract_message_id("not-an-id"), None);
+    fn a_link_yields_the_channel_and_message() {
         assert_eq!(
-            extract_message_id("https://discord.com/channels/1/2").as_deref(),
-            Some("2")
+            parse_message_ref("https://discord.com/channels/1/2/999"),
+            Some(MessageRef {
+                channel_id: Some("2".into()),
+                message_id: "999".into()
+            })
         );
-        assert_eq!(extract_message_id(""), None);
+        // A trailing slash is tolerated.
+        assert_eq!(
+            parse_message_ref("https://discord.com/channels/1/2/999/")
+                .unwrap()
+                .message_id,
+            "999".to_string()
+        );
+    }
+
+    #[test]
+    fn a_dm_link_uses_the_channel_after_me() {
+        // DM links are `channels/@me/<channel>/<message>`.
+        assert_eq!(
+            parse_message_ref("https://discord.com/channels/@me/555/999"),
+            Some(MessageRef {
+                channel_id: Some("555".into()),
+                message_id: "999".into()
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_partial_links_and_garbage() {
+        assert_eq!(parse_message_ref("https://discord.com/channels/1/2"), None);
+        assert_eq!(parse_message_ref("https://discord.com/channels/1"), None);
+        assert_eq!(parse_message_ref("https://discord.com/channels"), None);
+        assert_eq!(
+            parse_message_ref("https://discord.com/channels/1/2/abc"),
+            None
+        );
+        assert_eq!(parse_message_ref("not-an-id"), None);
+        assert_eq!(parse_message_ref(""), None);
+    }
+
+    #[test]
+    fn resolves_the_link_channel_or_falls_back() {
+        let fallback = ChannelId::new(77);
+        let linked = MessageRef {
+            channel_id: Some("42".into()),
+            message_id: "1".into(),
+        };
+        assert_eq!(resolve_channel(&linked, fallback), ChannelId::new(42));
+
+        let raw = MessageRef {
+            channel_id: None,
+            message_id: "1".into(),
+        };
+        assert_eq!(resolve_channel(&raw, fallback), fallback);
     }
 }
