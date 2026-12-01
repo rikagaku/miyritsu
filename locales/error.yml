@@ -106,3 +106,13 @@ reply.autoreport.not_reported:
 reply.autoreport.invalid_message_id:
     en: "Invalid message id. Send the id or a message link."
     pt-BR: "Id de mensagem inválido. Envie o id ou um link de mensagem."
+
+reply.autoreport.no_preset_for_chat:
+    en: "No report preset watches that channel."
+    pt-BR: "Nenhum preset de report vigia esse canal."
+reply.autoreport.already_reported:
+    en: "That message was already reported in preset `{name}`."
+    pt-BR: "Essa mensagem já foi reportada no preset `{name}`."
+reply.autoreport.reported:
+    en: "Message reported in preset `{name}`."
+    pt-BR: "Mensagem reportada no preset `{name}`."

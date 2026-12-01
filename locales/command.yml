@@ -591,3 +591,22 @@ command.autoreport.revert.ephemeral.name:
 command.autoreport.revert.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
+
+command.autoreport.report.name:
+    en: "report"
+    pt-BR: "reportar"
+command.autoreport.report.description:
+    en: "Report a specific message."
+    pt-BR: "Reporta uma mensagem específica."
+command.autoreport.report.message.name:
+    en: "message"
+    pt-BR: "mensagem"
+command.autoreport.report.message.description:
+    en: "Message id or link."
+    pt-BR: "Id ou link da mensagem."
+command.autoreport.report.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoreport.report.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
