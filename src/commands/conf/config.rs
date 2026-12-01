@@ -65,8 +65,48 @@ async fn update_permissions(
 }
 
 /// Change bot settings.
-#[poise::command(slash_command, guild_only, subcommands("command_permissions"))]
+#[poise::command(
+    slash_command,
+    guild_only,
+    subcommands("command_permissions", "log_channel")
+)]
 pub async fn config(_ctx: Context<'_>) -> Result<(), BotErr> {
+    Ok(())
+}
+
+/// Human-readable rendering of a configured log channel.
+pub fn describe_log_channel(channel_id: Option<&str>) -> String {
+    match channel_id {
+        Some(id) => format!("<#{id}>"),
+        None => "`disabled`".to_string(),
+    }
+}
+
+/// Choose where the bot publishes log events for this guild.
+#[poise::command(slash_command, guild_only, required_permissions = "ADMINISTRATOR")]
+pub async fn log_channel(
+    ctx: Context<'_>,
+    #[description = "Channel to publish log events to"] channel: serenity::GuildChannel,
+    #[description = "Hide the reply?"] ephemeral: Option<bool>,
+) -> Result<(), BotErr> {
+    matchs::ephemeral(&ctx, ephemeral).await?;
+
+    let error_msg = t!("use.command.only_server").to_string();
+    let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
+
+    let channel_id = channel.id.get().to_string();
+    ctx.data()
+        .repositories
+        .guilds
+        .set_log_channel(&guild_id.get().to_string(), Some(&channel_id))
+        .await?;
+
+    ctx.say(t!(
+        "reply.config.log_channel",
+        channel = describe_log_channel(Some(&channel_id))
+    ))
+    .await?;
+
     Ok(())
 }
 
@@ -150,5 +190,11 @@ mod tests {
     fn describes_stored_values() {
         assert_eq!(describe_allowed("public"), "`public`");
         assert_eq!(describe_allowed("111,222"), "<@&111>, <@&222>");
+    }
+
+    #[test]
+    fn describes_the_log_channel() {
+        assert_eq!(describe_log_channel(Some("900")), "<#900>");
+        assert_eq!(describe_log_channel(None), "`disabled`");
     }
 }

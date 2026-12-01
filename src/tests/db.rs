@@ -156,3 +156,90 @@ async fn report_can_be_reverted() {
     // Reverting twice is not an error, but reports "nothing was reverted".
     assert!(!presets.unmark_reported("g", "test", "msg-1").await.unwrap());
 }
+
+#[tokio::test]
+async fn guild_log_channel_is_stored_and_cleared() {
+    use crate::db::repository::GuildRepository;
+    use crate::db::sqlite::SqliteGuildRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let guilds = SqliteGuildRepository::new(pool);
+
+    guilds.upsert("g1", "Guild").await.unwrap();
+    let guild = guilds.find("g1").await.unwrap().unwrap();
+    assert_eq!(guild.log_channel_id, None);
+
+    guilds.set_log_channel("g1", Some("900")).await.unwrap();
+    let guild = guilds.find("g1").await.unwrap().unwrap();
+    assert_eq!(guild.log_channel_id.as_deref(), Some("900"));
+
+    guilds.set_log_channel("g1", None).await.unwrap();
+    let guild = guilds.find("g1").await.unwrap().unwrap();
+    assert_eq!(guild.log_channel_id, None);
+}
+
+#[tokio::test]
+async fn setting_a_log_channel_creates_an_unknown_guild() {
+    // The command may run before the guild was registered at boot.
+    use crate::db::repository::GuildRepository;
+    use crate::db::sqlite::SqliteGuildRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let guilds = SqliteGuildRepository::new(pool);
+
+    guilds
+        .set_log_channel("g-new", Some("900"))
+        .await
+        .expect("set_log_channel must ensure the guild first");
+
+    let guild = guilds.find("g-new").await.unwrap().unwrap();
+    assert_eq!(guild.log_channel_id.as_deref(), Some("900"));
+}
+
+#[tokio::test]
+async fn connects_to_a_database_created_before_the_log_column() {
+    // Regression: CREATE TABLE IF NOT EXISTS does not add a column to an
+    // existing table, so an old database must be migrated on connect.
+    use crate::db::repository::GuildRepository;
+    use crate::db::sqlite::SqliteGuildRepository;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    let path = std::env::temp_dir().join(format!(
+        "miyritsu-migrate-{}-{}.db",
+        std::process::id(),
+        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+    ));
+    let url = format!("sqlite://{}", path.display());
+
+    // Create the legacy shape: guilds without log_channel_id.
+    {
+        let old = SqlitePoolOptions::new()
+            .connect(&format!("{url}?mode=rwc"))
+            .await
+            .expect("legacy db");
+        sqlx::query("CREATE TABLE guilds (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
+            .execute(&old)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO guilds (id, name) VALUES ('g1', 'Old')")
+            .execute(&old)
+            .await
+            .unwrap();
+        old.close().await;
+    }
+
+    let pool = connect(&url).await.expect("migrated db");
+    let guilds = SqliteGuildRepository::new(pool);
+
+    // The row survived and gained a (null) log channel column.
+    let guild = guilds.find("g1").await.unwrap().unwrap();
+    assert_eq!(guild.log_channel_id, None);
+
+    guilds.set_log_channel("g1", Some("900")).await.unwrap();
+    assert_eq!(
+        guilds.find("g1").await.unwrap().unwrap().log_channel_id,
+        Some("900".to_string())
+    );
+
+    let _ = std::fs::remove_file(&path);
+}

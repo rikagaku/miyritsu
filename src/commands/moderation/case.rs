@@ -176,16 +176,29 @@ pub async fn undo(
     handler.undo(case_number).await?;
 
     let now = ctx.created_at().to_utc();
-    handler
+    let undo_case = handler
         .add(
             serenity::UserId::new(original.user_id.parse().unwrap_or_default()),
             serenity::UserId::new(original.moderator_id.parse().unwrap_or_default()),
             undo_type,
-            reason,
+            reason.clone(),
             now,
             now,
         )
         .await?;
+
+    crate::handlers::event_log::emit(
+        ctx.serenity_context().http.clone(),
+        ctx.data(),
+        guild_id,
+        crate::handlers::event_log::LogEvent::CaseUndone {
+            case: case_number,
+            undo_case: undo_case.case,
+            moderator: ctx.author().id.get().to_string(),
+            reason,
+        },
+    )
+    .await;
 
     ctx.say(t!("reply.punishment.undone")).await?;
 
@@ -214,6 +227,18 @@ pub async fn reason(
     })?;
 
     handler.edit_reason(case_number, &new_reason).await?;
+
+    crate::handlers::event_log::emit(
+        ctx.serenity_context().http.clone(),
+        ctx.data(),
+        guild_id,
+        crate::handlers::event_log::LogEvent::CaseReasonEdited {
+            case: case_number,
+            moderator: ctx.author().id.get().to_string(),
+            reason: new_reason,
+        },
+    )
+    .await;
 
     ctx.say(t!("reply.punishment.reason_updated", case = case_number))
         .await?;

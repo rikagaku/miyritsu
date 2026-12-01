@@ -68,6 +68,10 @@ reply.config.command_permissions:
     en: "Permissions of `{command}` are now {allowed}."
     pt-BR: "As permissões de `{command}` agora são {allowed}."
 
+reply.config.log_channel:
+    en: "Log events will be published to {channel}."
+    pt-BR: "Os eventos de log serão publicados em {channel}."
+
 reply.autoemote.created:
     en: "Autoemote preset `{name}` created."
     pt-BR: "Preset de autoemote `{name}` criado."
