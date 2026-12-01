@@ -15,6 +15,7 @@ pub fn get_commands() -> Vec<poise::Command<BotData, crate::handlers::error::Bot
         moderation::warn::warn(),
         moderation::case::case(),
         moderation::case::punishment(),
+        moderation::clear::clear(),
         moderation::autoreport::autoreport(),
         moderation::autoemote::autoemote(),
         moderation::movecontent::movecontent(),

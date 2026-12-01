@@ -54,6 +54,10 @@ reply.punishment.reason_updated:
     en: "Reason of case #{case} updated."
     pt-BR: "Motivo do caso #{case} atualizado."
 
+reply.clear.done:
+    en: "Deleted {deleted} message(s) from {user}."
+    pt-BR: "Apagadas {deleted} mensagem(ns) de {user}."
+
 reply.autoreport.created:
     en: "Preset `{name}` created."
     pt-BR: "Preset `{name}` criado."
