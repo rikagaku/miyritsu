@@ -197,6 +197,45 @@ async fn setting_a_log_channel_creates_an_unknown_guild() {
 }
 
 #[tokio::test]
+async fn feedback_is_stored_with_and_without_a_guild() {
+    use crate::db::domain::NewFeedback;
+    use crate::db::repository::FeedbackRepository;
+    use crate::db::sqlite::SqliteFeedbackRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let feedback = SqliteFeedbackRepository::new(pool);
+
+    let stored = feedback
+        .add(NewFeedback {
+            guild_id: Some("g1".into()),
+            author_id: "7".into(),
+            message: "great bot".into(),
+            created_at: Utc::now(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(stored.message, "great bot");
+    assert_eq!(stored.guild_id.as_deref(), Some("g1"));
+
+    // Feedback from DMs carries no guild.
+    let dm = feedback
+        .add(NewFeedback {
+            guild_id: None,
+            author_id: "8".into(),
+            message: "from a DM".into(),
+            created_at: Utc::now(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(dm.guild_id, None);
+
+    // Every entry is listed, newest first.
+    let all = feedback.list().await.unwrap();
+    assert_eq!(all.len(), 2);
+    assert_eq!(all[0].author_id, "8");
+}
+
+#[tokio::test]
 async fn case_messages_are_stored_upserted_and_fetched() {
     use crate::db::domain::CaseMessage;
 

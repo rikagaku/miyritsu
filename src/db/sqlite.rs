@@ -9,12 +9,12 @@ use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
 
 use super::domain::{
-    AutoReportPreset, CaseMessage, CommandPermission, Guild, NewPunishment, Punishment,
-    PunishmentType, User,
+    AutoReportPreset, CaseMessage, CommandPermission, Feedback, Guild, NewFeedback, NewPunishment,
+    Punishment, PunishmentType, User,
 };
 use super::repository::{
-    CommandPermissionRepository, GuildRepository, PresetRepository, PunishmentRepository,
-    UserRepository,
+    CommandPermissionRepository, FeedbackRepository, GuildRepository, PresetRepository,
+    PunishmentRepository, UserRepository,
 };
 use crate::handlers::error::{BotErr, ErrorKind};
 
@@ -149,6 +149,11 @@ pub struct SqlitePresetRepository {
     pool: SqlitePool,
 }
 
+/// SQLite adapter for feedback.
+pub struct SqliteFeedbackRepository {
+    pool: SqlitePool,
+}
+
 impl SqliteGuildRepository {
     /// Build the adapter over a shared connection pool.
     pub fn new(pool: SqlitePool) -> Self {
@@ -178,6 +183,13 @@ impl SqliteCommandPermissionRepository {
 }
 
 impl SqlitePresetRepository {
+    /// Build the adapter over a shared connection pool.
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+}
+
+impl SqliteFeedbackRepository {
     /// Build the adapter over a shared connection pool.
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
@@ -646,6 +658,54 @@ impl PresetRepository for SqlitePresetRepository {
         .await?;
 
         Ok(true)
+    }
+}
+
+#[async_trait]
+impl FeedbackRepository for SqliteFeedbackRepository {
+    async fn add(&self, feedback: NewFeedback) -> Result<Feedback, BotErr> {
+        let id = uuid::Uuid::new_v4().to_string();
+
+        // Feedback from DMs has no guild to reference (and no FK on this table).
+        sqlx::query(
+            "INSERT INTO feedback (id, guild_id, author_id, message, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+        )
+        .bind(&id)
+        .bind(&feedback.guild_id)
+        .bind(&feedback.author_id)
+        .bind(&feedback.message)
+        .bind(to_millis(feedback.created_at))
+        .execute(&self.pool)
+        .await?;
+
+        Ok(Feedback {
+            id,
+            guild_id: feedback.guild_id,
+            author_id: feedback.author_id,
+            message: feedback.message,
+            created_at: feedback.created_at,
+        })
+    }
+
+    async fn list(&self) -> Result<Vec<Feedback>, BotErr> {
+        let rows = sqlx::query(
+            "SELECT id, guild_id, author_id, message, created_at
+             FROM feedback ORDER BY created_at DESC",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(rows
+            .iter()
+            .map(|row| Feedback {
+                id: row.get("id"),
+                guild_id: row.get("guild_id"),
+                author_id: row.get("author_id"),
+                message: row.get("message"),
+                created_at: from_millis(row.get("created_at")),
+            })
+            .collect())
     }
 }
 

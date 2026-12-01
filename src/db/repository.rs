@@ -8,7 +8,8 @@
 use async_trait::async_trait;
 
 use super::domain::{
-    AutoReportPreset, CaseMessage, CommandPermission, Guild, NewPunishment, Punishment, User,
+    AutoReportPreset, CaseMessage, CommandPermission, Feedback, Guild, NewFeedback, NewPunishment,
+    Punishment, User,
 };
 use crate::handlers::error::BotErr;
 
@@ -91,6 +92,15 @@ pub trait PresetRepository: Send + Sync {
     ) -> Result<bool, BotErr>;
 }
 
+/// User feedback about the bot.
+#[async_trait]
+pub trait FeedbackRepository: Send + Sync {
+    /// Persist a piece of feedback, assigning it an id.
+    async fn add(&self, feedback: NewFeedback) -> Result<Feedback, BotErr>;
+    /// Every feedback entry, newest first.
+    async fn list(&self) -> Result<Vec<Feedback>, BotErr>;
+}
+
 /// Bundles every repository so handlers receive a single object.
 #[derive(Clone)]
 pub struct Repositories {
@@ -99,4 +109,5 @@ pub struct Repositories {
     pub punishments: std::sync::Arc<dyn PunishmentRepository>,
     pub permissions: std::sync::Arc<dyn CommandPermissionRepository>,
     pub presets: std::sync::Arc<dyn PresetRepository>,
+    pub feedback: std::sync::Arc<dyn FeedbackRepository>,
 }

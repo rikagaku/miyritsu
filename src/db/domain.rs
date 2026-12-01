@@ -67,6 +67,26 @@ pub struct CaseMessage {
     pub message_id: String,
 }
 
+/// A piece of user feedback about the bot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Feedback {
+    pub id: String,
+    /// `None` when the feedback came from a DM.
+    pub guild_id: Option<String>,
+    pub author_id: String,
+    pub message: String,
+    pub created_at: DateTime<Utc>,
+}
+
+/// New feedback to persist.
+#[derive(Debug, Clone)]
+pub struct NewFeedback {
+    pub guild_id: Option<String>,
+    pub author_id: String,
+    pub message: String,
+    pub created_at: DateTime<Utc>,
+}
+
 /// Who can use a command in a given guild.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandPermission {
