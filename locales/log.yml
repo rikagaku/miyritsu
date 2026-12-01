@@ -1,0 +1,84 @@
+_version: 2
+
+# Strings for the moderation log embeds and the developer feedback DM.
+# Discord renders these; keep them user-facing and localized.
+
+log.case.opened.title:
+    en: "New case #%{case}"
+log.case.opened.description:
+    en: "Punishment `%{kind}` applied."
+log.case.undone.title:
+    en: "Case #%{case} revoked"
+log.case.undone.description:
+    en: "Revocation recorded as case #%{undo_case}."
+log.case.reason_edited.title:
+    en: "Case #%{case} updated"
+log.case.reason_edited.description:
+    en: "Reason changed."
+
+log.report.title:
+    en: "New report"
+log.report.description:
+    en: "Report through preset `%{preset}`."
+
+log.field.user:
+    en: "User"
+log.field.moderator:
+    en: "Moderator"
+log.field.reason:
+    en: "Reason"
+log.field.new_reason:
+    en: "New reason"
+log.field.reported_by:
+    en: "Reported by"
+log.field.message:
+    en: "Message"
+
+log.feedback.origin.guild:
+    en: "server **%{name}**"
+log.feedback.origin.guild_id:
+    en: "server `%{id}`"
+log.feedback.origin.dm:
+    en: "direct message"
+log.feedback.developer:
+    en: "**New feedback** from <@%{author}> (%{origin})"
+
+log.field.kind:
+    en: "Type"
+
+case.embed.title:
+    en: "Case %{case}"
+case.embed.created_at:
+    en: "Created at"
+case.embed.undone:
+    en: "Revoked"
+case.embed.yes:
+    en: "yes"
+case.embed.no:
+    en: "no"
+case.embed.expires_at:
+    en: "Expires at"
+case.list.title:
+    en: "Cases of %{user}"
+case.list.empty:
+    en: "**No case was found!**"
+case.list.entry:
+    en: "### Case %{case} (%{date})\n**Type**: `%{kind}`\n**User**: <@%{user}>\n**Moderator**: <@%{moderator}>\n**Reason**: %{reason}\n\n"
+case.list.footer:
+    en: "Page %{page}/%{total_pages} — %{total} case(s)"
+
+report.embed.title:
+    en: "Report"
+report.embed.fallback:
+    en: "The user %{reported} was reported by %{reporter}"
+report.reason_prompt:
+    en: "You are reporting the user **%{reported_user}**, what did they do? (*maximum of %{max_len} characters*)\n\n:loudspeaker: | *If you clicked by mistake or no longer want to report, you can ignore this message.*"
+
+autoreport.describe.entry:
+    en: "### %{name}\n**Chat**: <#%{chat}>\n**Log**: <#%{log}>\n**Emoji**: %{emoji}\n**Reported**: %{reported}\n\n"
+autoemote.list.title:
+    en: "Autoemote presets"
+autoemote.list.empty:
+    en: "No presets configured."
+autoemote.list.entry:
+    en: "### %{name}\n**Chat**: <#%{chat}>\n**Emoji**: %{emoji}\n"

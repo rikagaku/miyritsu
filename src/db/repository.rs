@@ -7,7 +7,10 @@
 
 use async_trait::async_trait;
 
-use super::domain::{AutoReportPreset, CommandPermission, Guild, NewPunishment, Punishment, User};
+use super::domain::{
+    AutoReportPreset, CaseMessage, CommandPermission, Feedback, Guild, NewFeedback, NewPunishment,
+    Punishment, User,
+};
 use crate::handlers::error::BotErr;
 
 /// Guild records (upsert on join, lookup by id).
@@ -16,6 +19,8 @@ pub trait GuildRepository: Send + Sync {
     /// Insert the guild or update its name.
     async fn upsert(&self, id: &str, name: &str) -> Result<Guild, BotErr>;
     async fn find(&self, id: &str) -> Result<Option<Guild>, BotErr>;
+    /// Set (or clear, with `None`) the guild's log channel.
+    async fn set_log_channel(&self, id: &str, channel_id: Option<&str>) -> Result<(), BotErr>;
 }
 
 /// Known Discord users.
@@ -37,6 +42,10 @@ pub trait PunishmentRepository: Send + Sync {
     async fn undo(&self, guild_id: &str, case: i64) -> Result<(), BotErr>;
     /// Change the reason of an existing case.
     async fn edit_reason(&self, guild_id: &str, case: i64, reason: &str) -> Result<(), BotErr>;
+    /// Remember the log message published for a case (one per case).
+    async fn set_case_message(&self, message: CaseMessage) -> Result<(), BotErr>;
+    /// The log message published for a case, if any.
+    async fn case_message(&self, guild_id: &str, case: i64) -> Result<Option<CaseMessage>, BotErr>;
 }
 
 /// Per-guild command authorization.
@@ -71,6 +80,25 @@ pub trait PresetRepository: Send + Sync {
         name: &str,
         message_id: &str,
     ) -> Result<(), BotErr>;
+    /// Undo a previous report so the message may be reported again.
+    ///
+    /// Returns `true` when the message was in the list, `false` when it was
+    /// not, so callers can tell "reverted" from "was not reported".
+    async fn unmark_reported(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+    ) -> Result<bool, BotErr>;
+}
+
+/// User feedback about the bot.
+#[async_trait]
+pub trait FeedbackRepository: Send + Sync {
+    /// Persist a piece of feedback, assigning it an id.
+    async fn add(&self, feedback: NewFeedback) -> Result<Feedback, BotErr>;
+    /// Every feedback entry, newest first.
+    async fn list(&self) -> Result<Vec<Feedback>, BotErr>;
 }
 
 /// Bundles every repository so handlers receive a single object.
@@ -81,4 +109,5 @@ pub struct Repositories {
     pub punishments: std::sync::Arc<dyn PunishmentRepository>,
     pub permissions: std::sync::Arc<dyn CommandPermissionRepository>,
     pub presets: std::sync::Arc<dyn PresetRepository>,
+    pub feedback: std::sync::Arc<dyn FeedbackRepository>,
 }

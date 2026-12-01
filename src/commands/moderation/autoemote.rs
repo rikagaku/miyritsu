@@ -42,22 +42,25 @@ pub fn reaction_type(emoji: &str, emoji_id: Option<&str>, custom: bool) -> Optio
 fn describe(presets: &[crate::db::domain::AutoReportPreset]) -> serenity::CreateEmbed {
     if presets.is_empty() {
         return serenity::CreateEmbed::new()
-            .title("Autoemote presets")
-            .description("No presets configured.");
+            .title(t!("autoemote.list.title").to_string())
+            .description(t!("autoemote.list.empty").to_string());
     }
 
     let description = presets
         .iter()
         .map(|p| {
-            format!(
-                "### {}\n**Chat**: <#{}>\n**Emoji**: {}\n",
-                p.name, p.chat_id, p.emoji
+            t!(
+                "autoemote.list.entry",
+                name = p.name,
+                chat = p.chat_id,
+                emoji = p.emoji
             )
+            .to_string()
         })
         .collect::<String>();
 
     serenity::CreateEmbed::new()
-        .title("Autoemote presets")
+        .title(t!("autoemote.list.title").to_string())
         .description(description)
 }
 
@@ -195,6 +198,39 @@ mod tests {
     fn unicode_emoji_becomes_unicode_reaction() {
         let reaction = reaction_type("⭐", None, false).unwrap();
         assert!(matches!(reaction, ReactionType::Unicode(ref e) if e == "⭐"));
+    }
+
+    fn preset(name: &str, chat: &str, emoji: &str) -> crate::db::domain::AutoReportPreset {
+        crate::db::domain::AutoReportPreset {
+            id: "1".into(),
+            guild_id: "g".into(),
+            name: name.into(),
+            kind: PresetKind::Emote,
+            chat_id: chat.into(),
+            log_chat_id: chat.into(),
+            emoji: emoji.into(),
+            emoji_id: None,
+            custom_emoji: false,
+            react_new_messages: true,
+            already_reported: vec![],
+        }
+    }
+
+    #[test]
+    fn describe_reports_when_there_are_no_presets() {
+        let json = serde_json::to_value(describe(&[])).unwrap();
+        assert_eq!(json["title"], "Autoemote presets");
+        assert_eq!(json["description"], "No presets configured.");
+    }
+
+    #[test]
+    fn describe_lists_each_preset() {
+        let presets = vec![preset("react", "100", "⭐")];
+        let json = serde_json::to_value(describe(&presets)).unwrap();
+        let description = json["description"].as_str().unwrap();
+        assert!(description.contains("react"));
+        assert!(description.contains("⭐"));
+        assert!(description.contains("<#100>"));
     }
 
     #[test]

@@ -16,16 +16,31 @@ pub async fn action(
 ) -> Result<(), BotErr> {
     let handler = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone());
 
-    handler
+    let case = handler
         .add(
             user.id,
             ctx.author().id,
             PunishmentType::Kick,
-            reason,
+            reason.clone(),
             ctx.created_at().to_utc(),
             ctx.created_at().to_utc(),
         )
         .await?;
+
+    crate::handlers::event_log::emit_case(
+        ctx.serenity_context().http.clone(),
+        ctx.data(),
+        guild_id,
+        case.case,
+        crate::handlers::event_log::LogEvent::CaseOpened {
+            case: case.case,
+            kind: PunishmentType::Kick.to_string(),
+            user: user.id.get().to_string(),
+            moderator: ctx.author().id.get().to_string(),
+            reason,
+        },
+    )
+    .await;
 
     Ok(())
 }

@@ -3,6 +3,7 @@
 
 use poise::serenity_prelude as serenity;
 use serenity::all::{ChannelId, CreateEmbed, CreateMessage, MessageId, UserId};
+use std::sync::Arc;
 use tracing::{debug, warn};
 
 use crate::{
@@ -45,23 +46,33 @@ impl ReportData {
 /// Build the embed posted in the preset's log channel.
 pub fn report_embed(data: &ReportData) -> CreateEmbed {
     let description = if data.content.is_empty() {
-        format!(
-            "O usuário {} foi reportado por {}",
-            data.reported_user, data.reporter
+        t!(
+            "report.embed.fallback",
+            reported = data.reported_user,
+            reporter = data.reporter
         )
+        .to_string()
     } else {
         data.content.clone()
     };
 
     let mut embed = CreateEmbed::new()
-        .title("Report")
+        .title(t!("report.embed.title").to_string())
         .description(description)
-        .field("Reportado por", data.reporter.clone(), true)
-        .field("Mensagem", data.message_link.clone(), true)
+        .field(
+            t!("log.field.reported_by").to_string(),
+            data.reporter.clone(),
+            true,
+        )
+        .field(
+            t!("log.field.message").to_string(),
+            data.message_link.clone(),
+            true,
+        )
         .timestamp(data.created_at);
 
     if let Some(reason) = &data.reason {
-        embed = embed.field("Motivo", reason.clone(), false);
+        embed = embed.field(t!("log.field.reason").to_string(), reason.clone(), false);
     }
 
     if let Some(url) = &data.attachment_url {
@@ -73,12 +84,12 @@ pub fn report_embed(data: &ReportData) -> CreateEmbed {
 
 /// Prompt text sent in DM asking for the report reason.
 pub fn reason_prompt(reported_user: &str) -> String {
-    format!(
-        "Você está reportando o usuário **{reported_user}**, o que ele fez? \
-         (*máximo de {MAX_REASON_LEN} caracteres*)\n\n\
-         :loudspeaker: | *Caso tenha clicado sem querer ou não queira mais reportar, \
-         você pode ignorar esta mensagem.*"
+    t!(
+        "report.reason_prompt",
+        reported_user = reported_user,
+        max_len = MAX_REASON_LEN
     )
+    .to_string()
 }
 
 /// Post the report to the preset's log channel.
@@ -202,16 +213,37 @@ pub async fn handle_report(
 
 /// Convenience used by the event router.
 pub async fn handle_reaction(
-    http: &serenity::Http,
-    _data: &BotData,
+    http: Arc<serenity::Http>,
+    data: &BotData,
     preset: &AutoReportPreset,
     reporter: UserId,
     message_id: MessageId,
     channel_id: ChannelId,
 ) {
-    if let Err(err) = handle_report(http, preset, reporter, message_id, channel_id).await {
-        crate::handlers::log::report(Some(http), None, &err).await;
+    if let Some(guild_id) = guild_id_from(&preset.guild_id) {
+        if let Ok(message) = channel_id.message(http.as_ref(), message_id).await {
+            crate::handlers::event_log::emit(
+                http.clone(),
+                data,
+                guild_id,
+                crate::handlers::event_log::LogEvent::Report {
+                    preset: preset.name.clone(),
+                    reporter: reporter.get().to_string(),
+                    message_link: message.link(),
+                },
+            )
+            .await;
+        }
     }
+
+    if let Err(err) = handle_report(http.as_ref(), preset, reporter, message_id, channel_id).await {
+        crate::handlers::log::report(Some(http.as_ref()), None, &err).await;
+    }
+}
+
+/// Parse a stored guild id into a `GuildId`.
+fn guild_id_from(raw: &str) -> Option<serenity::all::GuildId> {
+    raw.parse::<u64>().ok().map(serenity::all::GuildId::new)
 }
 
 #[cfg(test)]
@@ -232,10 +264,59 @@ mod tests {
         assert_eq!(result.chars().count(), MAX_REASON_LEN);
     }
 
+    fn data(reason: Option<&str>) -> ReportData {
+        ReportData {
+            reported_user: "spammer".into(),
+            reporter: "<@7>".into(),
+            message_link: "https://discord.com/x".into(),
+            content: "bad words".into(),
+            reason: reason.map(str::to_string),
+            attachment_url: None,
+            created_at: chrono::Utc::now(),
+        }
+    }
+
+    #[test]
+    fn report_embed_carries_the_report_fields() {
+        let json = serde_json::to_value(report_embed(&data(None))).unwrap();
+        assert_eq!(json["title"], "Report");
+        assert_eq!(json["description"], "bad words");
+        let fields = json["fields"].as_array().unwrap();
+        assert!(fields.iter().any(|f| f["name"] == "Reported by"));
+        assert!(fields.iter().any(|f| f["name"] == "Message"));
+        assert!(!fields.iter().any(|f| f["name"] == "Reason"));
+    }
+
+    #[test]
+    fn report_embed_includes_the_reason_when_given() {
+        let json = serde_json::to_value(report_embed(&data(Some("rude")))).unwrap();
+        let fields = json["fields"].as_array().unwrap();
+        assert!(fields
+            .iter()
+            .any(|f| f["name"] == "Reason" && f["value"] == "rude"));
+    }
+
+    #[test]
+    fn report_embed_falls_back_when_content_is_empty() {
+        let mut empty = data(None);
+        empty.content = String::new();
+        let json = serde_json::to_value(report_embed(&empty)).unwrap();
+        let description = json["description"].as_str().unwrap();
+        assert!(description.contains("spammer"));
+        assert!(description.contains("<@7>"));
+    }
+
     #[test]
     fn prompt_mentions_the_user_and_limit() {
         let prompt = reason_prompt("someone");
         assert!(prompt.contains("someone"));
         assert!(prompt.contains(&MAX_REASON_LEN.to_string()));
+    }
+
+    #[test]
+    fn parses_stored_guild_ids() {
+        assert_eq!(guild_id_from("42").map(|id| id.get()), Some(42));
+        assert_eq!(guild_id_from("not-a-number"), None);
+        assert_eq!(guild_id_from(""), None);
     }
 }

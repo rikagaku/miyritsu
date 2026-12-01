@@ -1,11 +1,31 @@
 # Rust CI for the miyritsu rewrite.
 #
 # SQLite is used, so no external database service is required.
+#
+# Storage notes (why this file looks the way it does):
+#
+# - `target/` is NOT cached. It is multi-GB, it changes whenever a dependency
+#   changes, and GitLab keeps one cache per key (the key hashes `Cargo.lock`).
+#   Every lockfile bump therefore leaves a huge cache behind that is never
+#   reused and never expires on its own. Rebuilding is cheaper than that.
+# - Only the cargo registry (`$CARGO_HOME`) is cached: small and stable.
+# - A single `.pre` job uploads that cache; every other job only pulls, so the
+#   archive is written once per pipeline instead of by every compiling job.
 
 stages:
   - lint
   - test
   - build
+
+variables:
+  CARGO_TERM_COLOR: always
+  CARGO_HOME: "$CI_PROJECT_DIR/.cargo"
+  RUSTFLAGS: "-D warnings"
+  DATABASE_URL: "sqlite::memory:"
+  # Incremental builds bloat target/ and are useless in CI.
+  CARGO_INCREMENTAL: "0"
+  # Shallow clone: the pipeline does not need the full git history.
+  GIT_DEPTH: "20"
 
 default:
   # sqlx 0.9 declares rust-version = 1.94, so the toolchain must be >= 1.94.
@@ -16,24 +36,42 @@ default:
   before_script:
     # libsqlite3-dev is required by libsqlite3-sys (SQLite backend).
     - apt-get update -qq
-    - apt-get install -y -qq pkg-config libssl-dev libsqlite3-dev git > /dev/null
+    - apt-get install -y -qq --no-install-recommends pkg-config libssl-dev libsqlite3-dev git > /dev/null
     - rustc --version && cargo --version
+  # Only the registry is cached, keyed on the lockfile. Consumers only pull.
   cache:
     key:
       files:
         - Cargo.lock
     paths:
-      - target/
-      - .cargo/
+      - .cargo/registry/
+      - .cargo/git/
+    policy: pull
 
-variables:
-  CARGO_TERM_COLOR: always
-  CARGO_HOME: "$CI_PROJECT_DIR/.cargo"
-  RUSTFLAGS: "-D warnings"
-  DATABASE_URL: "sqlite::memory:"
+# Fetch crate sources once and publish the cache; consumers only read it.
+cargo-fetch:
+  stage: .pre
+  before_script: []
+  cache:
+    key:
+      files:
+        - Cargo.lock
+    paths:
+      - .cargo/registry/
+      - .cargo/git/
+    policy: pull-push
+  script:
+    - cargo fetch
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "master"
 
 fmt:
   stage: lint
+  # Formatting needs no compilation, native libs or cargo cache.
+  cache: {}
+  before_script: []
   script:
     - rustup component add rustfmt
     - cargo fmt --all -- --check
@@ -62,6 +100,48 @@ test:
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "master"
 
+# The full verification ladder: syntax → size → analysis → tests → coverage
+# → mutation. This is the gate that proves the tests actually assert, which
+# fmt/clippy/test alone do not.
+#
+# It installs its own toolchain pieces, so it does not inherit the cargo cache
+# (mutation and coverage write their own multi-GB target dirs).
+#
+# Mutation is the expensive gate and is scoped to the change (in_diff), so this
+# runs on merge requests and protected branches; a plain push to develop still
+# gets it because that branch is protected.
+guardrails:
+  stage: test
+  cache: {}
+  variables:
+    # Keep the cargo home OUT of the project dir. The global CARGO_HOME points
+    # inside $CI_PROJECT_DIR, which would drop the whole registry under the
+    # measured tree and make the size/analysis gates read vendored sources.
+    CARGO_HOME: "$HOME/.cargo"
+  before_script:
+    - apt-get update -qq
+    # build-essential provides c++: rust-code-analysis-cli builds tree-sitter
+    # grammars from C/C++ sources.
+    - apt-get install -y -qq --no-install-recommends pkg-config libssl-dev libsqlite3-dev git curl build-essential > /dev/null
+    # Gate tools, installed once. Pin the versions for reproducibility.
+    - rustup component add llvm-tools-preview clippy rustfmt
+    - cargo install --locked cargo-llvm-cov@0.8.7 cargo-mutants@27.1.0
+    - cargo install --locked tokei@14.0.0 rust-code-analysis-cli@0.0.25
+    # mido is an external runner; pin the release we validated against.
+    - curl -fsSL https://raw.githubusercontent.com/alessandromalacarne/mido/v0.5.0/install.sh | sh
+    - export PATH="$HOME/.local/bin:$CARGO_HOME/bin:$PATH"
+    # cargo-llvm-cov finds llvm-tools-preview inside the toolchain; point it at
+    # the binary rustup just installed so it never guesses.
+    - export LLVM_COV="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-cov"
+    - export LLVM_PROFDATA="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-profdata"
+    - command -v mido tokei rust-code-analysis cargo-mutants cargo-llvm-cov
+  script:
+    - mido
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "master"
+
 build:
   stage: build
   script:
@@ -69,7 +149,9 @@ build:
   artifacts:
     paths:
       - target/release/miyritsu
-    expire_in: 1 week
+    # Shorter retention: the binary is small, but don't keep a copy per
+    # pipeline for a whole week.
+    expire_in: 3 days
   rules:
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "master"
