@@ -526,6 +526,50 @@ impl PresetRepository for SqlitePresetRepository {
 
         Ok(())
     }
+
+    async fn unmark_reported(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+    ) -> Result<bool, BotErr> {
+        let row = sqlx::query(
+            "SELECT already_reported FROM auto_report_presets WHERE guild_id = ?1 AND name = ?2",
+        )
+        .bind(guild_id)
+        .bind(name)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        let Some(row) = row else {
+            return Err(BotErr::new(
+                format!("preset `{name}` not found"),
+                ErrorKind::NotFound,
+                crate::handlers::error::ErrorOrigin::User,
+            ));
+        };
+
+        let raw: String = row.get("already_reported");
+        let mut reported: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
+        let before = reported.len();
+        reported.retain(|id| id != message_id);
+
+        if reported.len() == before {
+            return Ok(false);
+        }
+
+        sqlx::query(
+            "UPDATE auto_report_presets SET already_reported = ?3
+             WHERE guild_id = ?1 AND name = ?2",
+        )
+        .bind(guild_id)
+        .bind(name)
+        .bind(serde_json::to_string(&reported).unwrap_or_else(|_| "[]".into()))
+        .execute(&self.pool)
+        .await?;
+
+        Ok(true)
+    }
 }
 
 #[cfg(test)]

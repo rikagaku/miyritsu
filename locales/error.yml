@@ -88,3 +88,13 @@ reply.movecontent.done:
 reply.prevent.default_reason:
     en: "Preventive measure, no reason given."
     pt-BR: "Medida preventiva, motivo não informado."
+
+reply.autoreport.reverted:
+    en: "Report reverted on preset `{name}`; the message can be reported again."
+    pt-BR: "Report revertido no preset `{name}`; a mensagem pode ser reportada novamente."
+reply.autoreport.not_reported:
+    en: "That message was not reported in preset `{name}`."
+    pt-BR: "Essa mensagem não foi reportada no preset `{name}`."
+reply.autoreport.invalid_message_id:
+    en: "Invalid message id. Send the id or a message link."
+    pt-BR: "Id de mensagem inválido. Envie o id ou um link de mensagem."

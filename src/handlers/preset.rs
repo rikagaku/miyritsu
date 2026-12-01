@@ -183,6 +183,22 @@ impl PresetHandler {
         })?;
         self.repository.delete(&self.guild_id, name).await
     }
+
+    /// Undo a report so the message can be reported again.
+    ///
+    /// Returns `true` when the message was reported and is now open again,
+    /// `false` when it was not in the preset's report list.
+    pub async fn revert_report(&self, name: &str, message_id: &str) -> Result<bool, BotErr> {
+        self.find(name).await?.ok_or_else(|| {
+            BotErr::user(
+                format!("preset `{name}` was not found"),
+                ErrorKind::NotFound,
+            )
+        })?;
+        self.repository
+            .unmark_reported(&self.guild_id, name, message_id)
+            .await
+    }
 }
 
 #[cfg(test)]
