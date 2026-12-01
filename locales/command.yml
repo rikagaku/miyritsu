@@ -274,6 +274,25 @@ command.clear.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
 
+command.feedback.name:
+    en: "feedback"
+    pt-BR: "feedback"
+command.feedback.description:
+    en: "Send feedback about the bot to its developers."
+    pt-BR: "Envia feedback sobre o bot aos desenvolvedores."
+command.feedback.message.name:
+    en: "message"
+    pt-BR: "mensagem"
+command.feedback.message.description:
+    en: "Your feedback."
+    pt-BR: "Seu feedback."
+command.feedback.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.feedback.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
 command.autoreport.name:
     en: "autoreport"
     pt-BR: "reportar"

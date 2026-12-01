@@ -68,3 +68,14 @@ CREATE TABLE IF NOT EXISTS auto_report_presets (
     UNIQUE (guild_id, name), -- preset names are unique per guild, not globally
     FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
 );
+
+-- User feedback about the bot (#55). Kept for reference and review.
+CREATE TABLE IF NOT EXISTS feedback (
+    id          TEXT PRIMARY KEY,
+    guild_id    TEXT,               -- null for feedback sent from DMs
+    author_id   TEXT NOT NULL,
+    message     TEXT NOT NULL,
+    created_at  INTEGER NOT NULL    -- unix millis
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_guild ON feedback (guild_id);

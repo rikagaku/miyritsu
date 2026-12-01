@@ -58,6 +58,10 @@ reply.clear.done:
     en: "Deleted {deleted} message(s) from {user}."
     pt-BR: "Apagadas {deleted} mensagem(ns) de {user}."
 
+reply.feedback.thanks:
+    en: "Thanks for the feedback! It was sent to the developers."
+    pt-BR: "Obrigado pelo feedback! Ele foi enviado aos desenvolvedores."
+
 reply.autoreport.created:
     en: "Preset `{name}` created."
     pt-BR: "Preset `{name}` criado."
