@@ -71,6 +71,16 @@ pub trait PresetRepository: Send + Sync {
         name: &str,
         message_id: &str,
     ) -> Result<(), BotErr>;
+    /// Undo a previous report so the message may be reported again.
+    ///
+    /// Returns `true` when the message was in the list, `false` when it was
+    /// not, so callers can tell "reverted" from "was not reported".
+    async fn unmark_reported(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+    ) -> Result<bool, BotErr>;
 }
 
 /// Bundles every repository so handlers receive a single object.

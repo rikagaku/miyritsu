@@ -522,3 +522,28 @@ command.movecontent.ephemeral.name:
 command.movecontent.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
+
+command.autoreport.revert.name:
+    en: "revert"
+    pt-BR: "reverter"
+command.autoreport.revert.description:
+    en: "Reopen a reported message."
+    pt-BR: "Reabre uma mensagem reportada."
+command.autoreport.revert.name.name:
+    en: "name"
+    pt-BR: "nome"
+command.autoreport.revert.name.description:
+    en: "Preset name."
+    pt-BR: "Nome do preset."
+command.autoreport.revert.message_id.name:
+    en: "message"
+    pt-BR: "mensagem"
+command.autoreport.revert.message_id.description:
+    en: "Message id or link."
+    pt-BR: "Id ou link da mensagem."
+command.autoreport.revert.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.autoreport.revert.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
