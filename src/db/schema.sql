@@ -101,3 +101,13 @@ CREATE TABLE IF NOT EXISTS threads (
 
 CREATE INDEX IF NOT EXISTS idx_threads_guild_channel ON threads (guild_id, channel_id);
 CREATE INDEX IF NOT EXISTS idx_threads_owner         ON threads (guild_id, owner_id);
+
+CREATE TABLE IF NOT EXISTS case_topics (
+    guild_id    TEXT NOT NULL,
+    case_number INTEGER NOT NULL,
+    topic       TEXT NOT NULL,
+    PRIMARY KEY (guild_id, case_number),
+    FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_case_topics_topic ON case_topics (guild_id, topic);

@@ -82,3 +82,10 @@ autoemote.list.empty:
     en: "No presets configured."
 autoemote.list.entry:
     en: "### %{name}\n**Chat**: <#%{chat}>\n**Emoji**: %{emoji}\n"
+
+topcase.digest.empty:
+    en: "No case is attached to the topic `%{topic}` yet."
+topcase.digest.header:
+    en: "**Topcase `%{topic}`** — %{count} case(s)"
+topcase.digest.entry:
+    en: "- **#%{case}** `%{kind}` — <@%{user}> by <@%{moderator}>: %{reason}"

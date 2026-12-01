@@ -195,3 +195,14 @@ pub struct ThreadEdit {
     pub state: Option<ThreadState>,
     pub tags: Option<Vec<String>>,
 }
+
+/// A topcase: the moderation history of one topic, published in a forum
+/// thread (#47).
+///
+/// The thread is the visible artifact; the cases are the punishments that
+/// belong to the topic, newest first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Topcase {
+    pub thread: ThreadRecord,
+    pub cases: Vec<Punishment>,
+}

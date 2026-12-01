@@ -120,3 +120,28 @@ reply.autoreport.already_reported:
 reply.autoreport.reported:
     en: "Message reported in preset `%{name}`."
     pt-BR: "Mensagem reportada no preset `%{name}`."
+
+reply.topcase.opened:
+    en: "Topcase `%{topic}` opened on thread **%{thread}**."
+    pt-BR: "Topcase `%{topic}` aberto na thread **%{thread}**."
+reply.topcase.not_found:
+    en: "No topcase was found for the topic `%{topic}`."
+    pt-BR: "Nenhum topcase foi encontrado para o tópico `%{topic}`."
+reply.topcase.archived:
+    en: "Topcase `%{topic}` archived."
+    pt-BR: "Topcase `%{topic}` arquivado."
+reply.topcase.locked:
+    en: "Topcase `%{topic}` locked."
+    pt-BR: "Topcase `%{topic}` trancado."
+reply.topcase.none:
+    en: "No topcase exists yet."
+    pt-BR: "Ainda não existe nenhum topcase."
+reply.topcase.list:
+    en: "Topics with a topcase:\n%{topics}"
+    pt-BR: "Tópicos com topcase:\n%{topics}"
+reply.topcase.assigned:
+    en: "Case #%{case} is now part of topcase `%{topic}`."
+    pt-BR: "O caso #%{case} agora faz parte do topcase `%{topic}`."
+reply.topcase.renamed:
+    en: "Topcase `%{topic}` renamed to **%{title}**."
+    pt-BR: "Topcase `%{topic}` renomeado para **%{title}**."
