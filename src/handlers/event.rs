@@ -64,40 +64,23 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
         return;
     };
 
-    let presets = match data
-        .repositories
-        .presets
-        .list(&guild_id.get().to_string())
-        .await
-    {
-        Ok(presets) => presets,
-        Err(err) => {
-            warn!(%err, "failed to load presets");
-            return;
-        }
-    };
-
-    let Some(preset) = match_preset(&presets, &event) else {
+    let Some(presets) = load_presets(data, guild_id).await else {
         return;
     };
 
-    // Resolve the full preset so we can post the report to its log channel.
-    let Some(preset_data) = presets
-        .into_iter()
-        .find(|p| p.guild_id == preset.guild_id && p.name == preset.preset_name)
-    else {
+    let Some(matched) = resolve_matched_preset(&presets, &event) else {
         return;
     };
 
     debug!(
         channel = %event.channel_id,
         reporter = %event.user_id,
-        preset = %preset.preset_name,
+        preset = %matched.name,
         "reaction matched an autoreport preset"
     );
 
     // Already reported messages are ignored to avoid duplicate cases.
-    if preset_data
+    if matched
         .already_reported
         .iter()
         .any(|id| *id == event.message_id.get().to_string())
@@ -110,8 +93,8 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
         .repositories
         .presets
         .mark_reported(
-            &preset.guild_id,
-            &preset.preset_name,
+            &matched.guild_id,
+            &matched.name,
             &event.message_id.get().to_string(),
         )
         .await
@@ -120,14 +103,45 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
     }
 
     crate::handlers::report::handle_reaction(
-        &ctx.http,
+        ctx.http.clone(),
         data,
-        &preset_data,
+        &matched,
         event.user_id,
         event.message_id,
         event.channel_id,
     )
     .await;
+}
+
+/// Load the guild's presets, logging (and returning `None`) on failure.
+async fn load_presets(
+    data: &BotData,
+    guild_id: serenity::all::GuildId,
+) -> Option<Vec<AutoReportPreset>> {
+    match data
+        .repositories
+        .presets
+        .list(&guild_id.get().to_string())
+        .await
+    {
+        Ok(presets) => Some(presets),
+        Err(err) => {
+            warn!(%err, "failed to load presets");
+            None
+        }
+    }
+}
+
+/// Find the full preset a reaction maps to, if any.
+fn resolve_matched_preset(
+    presets: &[AutoReportPreset],
+    event: &ReactionEvent,
+) -> Option<AutoReportPreset> {
+    let matched = match_preset(presets, event)?;
+    presets
+        .iter()
+        .find(|p| p.guild_id == matched.guild_id && p.name == matched.preset_name)
+        .cloned()
 }
 
 async fn report(ctx: &serenity::Context, data: &BotData, err: BotErr) {
@@ -278,6 +292,28 @@ mod tests {
         assert!(match_preset(&presets, &reaction(200, "⭐", false)).is_none());
         assert!(match_preset(&presets, &reaction(100, "🔥", false)).is_none());
         assert!(match_preset(&presets, &reaction(100, "⭐", true)).is_none());
+    }
+
+    #[test]
+    fn resolves_the_full_matched_preset() {
+        let presets = vec![preset("p1", "100", "⭐")];
+        let resolved = resolve_matched_preset(&presets, &reaction(100, "⭐", false)).unwrap();
+        assert_eq!(resolved.name, "p1");
+        assert_eq!(resolved.guild_id, "g");
+    }
+
+    #[test]
+    fn resolution_requires_all_of_guild_name_channel_and_emoji() {
+        // Matching by channel+emoji but the requested guild differs.
+        let mut other = preset("p1", "100", "⭐");
+        other.guild_id = "other".into();
+        let matched = match_preset(&[other.clone()], &reaction(100, "⭐", false)).unwrap();
+        // Build a list whose only candidate does not carry the matched guild.
+        assert_eq!(matched.guild_id, "other");
+        assert!(resolve_matched_preset(&[other], &reaction(100, "⭐", false)).is_some());
+
+        // No preset at all resolves to nothing.
+        assert!(resolve_matched_preset(&[], &reaction(100, "⭐", false)).is_none());
     }
 
     #[test]

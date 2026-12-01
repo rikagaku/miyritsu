@@ -4,9 +4,8 @@ use crate::handlers::error::{BotErr, ErrorKind};
 
 /// Parse a `limit` string such as `1d`, `2h30min` or `1w` into milliseconds.
 ///
-/// This is a Rust port of the old TypeScript `parse.limitToMilli` and
-/// supersedes `utils::parse::limit_to_milli` (which is now only used by
-/// legacy tests). It supports `+`/`-` operators and signed results.
+/// This replaces the old TypeScript `parse.limitToMilli`. It supports
+/// `+`/`-` operators and signed results.
 pub fn limit_to_millis(limit: &str) -> Result<i64, BotErr> {
     let compact: String = limit.chars().filter(|c| !c.is_whitespace()).collect();
 
@@ -14,8 +13,22 @@ pub fn limit_to_millis(limit: &str) -> Result<i64, BotErr> {
         return Err(BotErr::user("empty limit", ErrorKind::EmptyValue));
     }
 
-    // Split into (sign, number, unit) tokens.
-    let mut tokens: Vec<(char, i64, String)> = Vec::new();
+    let tokens = tokenize(&compact)?;
+    let total = tokens.into_iter().try_fold(0i64, apply)?;
+
+    if total < 0 {
+        return Err(BotErr::user("limit is negative", ErrorKind::InvalidValue));
+    }
+
+    Ok(total)
+}
+
+/// One `(sign, number, unit)` piece of a limit expression.
+type Token = (char, i64, String);
+
+/// Split `1h+30min` into its signed tokens.
+fn tokenize(compact: &str) -> Result<Vec<Token>, BotErr> {
+    let mut tokens = Vec::new();
     let mut chars = compact.chars().peekable();
     let mut sign = '+';
 
@@ -26,25 +39,8 @@ pub fn limit_to_millis(limit: &str) -> Result<i64, BotErr> {
             continue;
         }
 
-        let mut number = String::new();
-        while let Some(&d) = chars.peek() {
-            if d.is_ascii_digit() {
-                number.push(d);
-                chars.next();
-            } else {
-                break;
-            }
-        }
-
-        let mut unit = String::new();
-        while let Some(&u) = chars.peek() {
-            if u.is_ascii_alphabetic() {
-                unit.push(u);
-                chars.next();
-            } else {
-                break;
-            }
-        }
+        let number = take_while(&mut chars, |ch| ch.is_ascii_digit());
+        let unit = take_while(&mut chars, |ch| ch.is_ascii_alphabetic());
 
         let value: i64 = number
             .parse()
@@ -53,24 +49,36 @@ pub fn limit_to_millis(limit: &str) -> Result<i64, BotErr> {
         sign = '+';
     }
 
-    let mut total: i64 = 0;
-    for (sign, value, unit) in tokens {
-        let unit_ms = unit_to_millis(&unit)?;
-        let amount = value
-            .checked_mul(unit_ms)
-            .ok_or_else(|| BotErr::user("limit overflow", ErrorKind::InvalidValue))?;
-        total = if sign == '-' {
-            total - amount
-        } else {
-            total + amount
-        };
-    }
+    Ok(tokens)
+}
 
-    if total < 0 {
-        return Err(BotErr::user("limit is negative", ErrorKind::InvalidValue));
+/// Consume the leading characters matching `pred`.
+fn take_while(
+    chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
+    pred: impl Fn(char) -> bool,
+) -> String {
+    let mut taken = String::new();
+    while let Some(&ch) = chars.peek() {
+        if !pred(ch) {
+            break;
+        }
+        taken.push(ch);
+        chars.next();
     }
+    taken
+}
 
-    Ok(total)
+/// Apply one token to the running total.
+fn apply(total: i64, (sign, value, unit): Token) -> Result<i64, BotErr> {
+    let amount = value
+        .checked_mul(unit_to_millis(&unit)?)
+        .ok_or_else(|| BotErr::user("limit overflow", ErrorKind::InvalidValue))?;
+
+    Ok(if sign == '-' {
+        total - amount
+    } else {
+        total + amount
+    })
 }
 
 fn unit_to_millis(unit: &str) -> Result<i64, BotErr> {
@@ -125,5 +133,12 @@ mod tests {
         assert!(limit_to_millis("1h-2h").is_err());
         assert!(limit_to_millis("1x").is_err());
         assert!(limit_to_millis("").is_err());
+    }
+
+    #[test]
+    fn zero_total_is_allowed() {
+        // The boundary is `< 0`, so exactly zero is valid.
+        assert_eq!(limit_to_millis("1min-1min").unwrap(), 0);
+        assert_eq!(limit_to_millis("0s").unwrap(), 0);
     }
 }

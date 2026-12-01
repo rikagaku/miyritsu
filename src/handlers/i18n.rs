@@ -59,37 +59,54 @@ impl I18nHandler {
     ) {
         for locale in enums::SupportedLocales::iter() {
             let locale = locale.to_string();
-
-            if let Some(name) = lookup(&format!("command.{key_prefix}.name"), &locale) {
-                if is_valid_localized_name(&name) {
-                    command.name_localizations.insert(locale.clone(), name);
-                }
-            }
-
-            if let Some(description) = lookup(&format!("command.{key_prefix}.description"), &locale)
-            {
-                command
-                    .description_localizations
-                    .insert(locale.clone(), description);
-            }
+            localize_command(command, key_prefix, &locale);
 
             for param in command.parameters.iter_mut() {
-                let param_key = format!("command.{key_prefix}.{}", param.name);
-
-                if let Some(name) = lookup(&format!("{param_key}.name"), &locale) {
-                    if is_valid_localized_name(&name) {
-                        param.name_localizations.insert(locale.clone(), name);
-                    }
-                }
-
-                if let Some(description) = lookup(&format!("{param_key}.description"), &locale) {
-                    param
-                        .description_localizations
-                        .insert(locale.clone(), description);
-                }
+                localize_param(param, key_prefix, &locale);
             }
         }
     }
+}
+
+/// Localize a command's own name and description.
+fn localize_command(
+    command: &mut poise::Command<BotData, crate::handlers::error::BotErr>,
+    key_prefix: &str,
+    locale: &str,
+) {
+    if let Some(name) = valid_name(&format!("command.{key_prefix}.name"), locale) {
+        command.name_localizations.insert(locale.to_string(), name);
+    }
+
+    if let Some(description) = lookup(&format!("command.{key_prefix}.description"), locale) {
+        command
+            .description_localizations
+            .insert(locale.to_string(), description);
+    }
+}
+
+/// Localize a single parameter's name and description.
+fn localize_param(
+    param: &mut poise::CommandParameter<BotData, crate::handlers::error::BotErr>,
+    key_prefix: &str,
+    locale: &str,
+) {
+    let param_key = format!("command.{key_prefix}.{}", param.name);
+
+    if let Some(name) = valid_name(&format!("{param_key}.name"), locale) {
+        param.name_localizations.insert(locale.to_string(), name);
+    }
+
+    if let Some(description) = lookup(&format!("{param_key}.description"), locale) {
+        param
+            .description_localizations
+            .insert(locale.to_string(), description);
+    }
+}
+
+/// Resolve a key only when the result is a valid Discord name.
+fn valid_name(key: &str, locale: &str) -> Option<String> {
+    lookup(key, locale).filter(|name| is_valid_localized_name(name))
 }
 
 #[cfg(test)]
@@ -132,6 +149,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn placeholders_interpolate() {
+        // rust-i18n only substitutes `%{name}`; a plain `{name}` is emitted
+        // verbatim. This guards against regressing to brace-only placeholders.
+        let rendered = t!("reply.punishment.success", case = 7, action = "warn").to_string();
+        assert!(rendered.contains("7"), "{rendered}");
+        assert!(rendered.contains("warn"), "{rendered}");
+        assert!(!rendered.contains('%'), "{rendered}");
+        assert!(!rendered.contains("{case}"), "{rendered}");
     }
 
     #[test]

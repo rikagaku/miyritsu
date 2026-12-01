@@ -58,6 +58,35 @@ pub struct NewPunishment {
     pub expires_at: DateTime<Utc>,
 }
 
+/// Where a case's log message lives, so it can be edited in place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaseMessage {
+    pub guild_id: String,
+    pub case: i64,
+    pub channel_id: String,
+    pub message_id: String,
+}
+
+/// A piece of user feedback about the bot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Feedback {
+    pub id: String,
+    /// `None` when the feedback came from a DM.
+    pub guild_id: Option<String>,
+    pub author_id: String,
+    pub message: String,
+    pub created_at: DateTime<Utc>,
+}
+
+/// New feedback to persist.
+#[derive(Debug, Clone)]
+pub struct NewFeedback {
+    pub guild_id: Option<String>,
+    pub author_id: String,
+    pub message: String,
+    pub created_at: DateTime<Utc>,
+}
+
 /// Who can use a command in a given guild.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandPermission {
@@ -73,6 +102,8 @@ pub struct CommandPermission {
 pub struct Guild {
     pub id: String,
     pub name: String,
+    /// Channel where log events are published, when configured.
+    pub log_channel_id: Option<String>,
 }
 
 /// A Discord user known to the bot.

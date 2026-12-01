@@ -4,8 +4,9 @@
 -- no SQLite-only types in the domain, integer milliseconds for time.
 
 CREATE TABLE IF NOT EXISTS guilds (
-    id   TEXT PRIMARY KEY,
-    name TEXT NOT NULL
+    id              TEXT PRIMARY KEY,
+    name            TEXT NOT NULL,
+    log_channel_id  TEXT -- nullable: guilds without a log channel
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -41,6 +42,17 @@ CREATE INDEX IF NOT EXISTS idx_punishments_user    ON punishments (user_id);
 CREATE INDEX IF NOT EXISTS idx_punishments_mod     ON punishments (moderator_id);
 CREATE INDEX IF NOT EXISTS idx_punishments_guild   ON punishments (guild_id);
 
+-- Instance of a case's log message, so it can be edited in place (#26).
+-- A case has at most one log message per guild.
+CREATE TABLE IF NOT EXISTS case_messages (
+    guild_id    TEXT NOT NULL,
+    case_number INTEGER NOT NULL,
+    channel_id  TEXT NOT NULL,
+    message_id  TEXT NOT NULL,
+    PRIMARY KEY (guild_id, case_number),
+    FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS auto_report_presets (
     id                 TEXT PRIMARY KEY,
     guild_id           TEXT NOT NULL,
@@ -56,3 +68,14 @@ CREATE TABLE IF NOT EXISTS auto_report_presets (
     UNIQUE (guild_id, name), -- preset names are unique per guild, not globally
     FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
 );
+
+-- User feedback about the bot (#55). Kept for reference and review.
+CREATE TABLE IF NOT EXISTS feedback (
+    id          TEXT PRIMARY KEY,
+    guild_id    TEXT,               -- null for feedback sent from DMs
+    author_id   TEXT NOT NULL,
+    message     TEXT NOT NULL,
+    created_at  INTEGER NOT NULL    -- unix millis
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_guild ON feedback (guild_id);

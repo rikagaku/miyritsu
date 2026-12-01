@@ -37,20 +37,20 @@ pub async fn prevent(
         .disable_communication_until_datetime(&http, expires_at.into())
         .await?;
 
-    let reason = reason
-        .filter(|r| !r.trim().is_empty())
-        .unwrap_or_else(|| t!("reply.prevent.default_reason").to_string());
+    let reason = reason_or_fallback(reason, &t!("reply.prevent.default_reason"));
 
     let case = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone())
         .add(
             user.id,
             ctx.author().id,
             PunishmentType::Mute,
-            reason,
+            reason.clone(),
             created_at,
             expires_at,
         )
         .await?;
+
+    log_case(ctx, guild_id, &user, case.case, reason).await;
 
     ctx.say(t!(
         "reply.punishment.success",
@@ -60,4 +60,52 @@ pub async fn prevent(
     .await?;
 
     Ok(())
+}
+
+/// Use the given reason, or `fallback` when it is missing or blank.
+fn reason_or_fallback(reason: Option<String>, fallback: &str) -> String {
+    reason
+        .filter(|r| !r.trim().is_empty())
+        .unwrap_or_else(|| fallback.to_string())
+}
+
+/// Publish the preventive case to the guild's log channel.
+async fn log_case(
+    ctx: Context<'_>,
+    guild_id: serenity::all::GuildId,
+    user: &serenity::User,
+    case: i64,
+    reason: String,
+) {
+    crate::handlers::event_log::emit_case(
+        ctx.serenity_context().http.clone(),
+        ctx.data(),
+        guild_id,
+        case,
+        crate::handlers::event_log::LogEvent::CaseOpened {
+            case,
+            kind: PunishmentType::Mute.to_string(),
+            user: user.id.get().to_string(),
+            moderator: ctx.author().id.get().to_string(),
+            reason,
+        },
+    )
+    .await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reason_or_fallback;
+
+    #[test]
+    fn keeps_a_meaningful_reason() {
+        assert_eq!(reason_or_fallback(Some("spam".into()), "default"), "spam");
+    }
+
+    #[test]
+    fn falls_back_when_the_reason_is_missing_or_blank() {
+        assert_eq!(reason_or_fallback(None, "default"), "default");
+        assert_eq!(reason_or_fallback(Some("   ".into()), "default"), "default");
+        assert_eq!(reason_or_fallback(Some("".into()), "default"), "default");
+    }
 }
