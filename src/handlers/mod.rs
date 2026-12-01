@@ -9,3 +9,4 @@ pub mod permission;
 pub mod preset;
 pub mod punishment;
 pub mod report;
+pub mod thread;
