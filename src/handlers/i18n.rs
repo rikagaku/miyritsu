@@ -152,6 +152,17 @@ mod tests {
     }
 
     #[test]
+    fn placeholders_interpolate() {
+        // rust-i18n only substitutes `%{name}`; a plain `{name}` is emitted
+        // verbatim. This guards against regressing to brace-only placeholders.
+        let rendered = t!("reply.punishment.success", case = 7, action = "warn").to_string();
+        assert!(rendered.contains("7"), "{rendered}");
+        assert!(rendered.contains("warn"), "{rendered}");
+        assert!(!rendered.contains('%'), "{rendered}");
+        assert!(!rendered.contains("{case}"), "{rendered}");
+    }
+
+    #[test]
     fn translations_actually_resolve() {
         assert_eq!(
             lookup("command.kick.name", "pt-BR").as_deref(),

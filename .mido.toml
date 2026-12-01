@@ -3,8 +3,8 @@
 # The thresholds below were measured against this repo, so they encode the
 # current floor rather than an aspiration:
 #
-#   line coverage       47.1%  (cargo llvm-cov --all-targets)
-#   mutation kill rate  73.0%  (cargo mutants, in_diff on the last change)
+#   line coverage       52.1%  (cargo llvm-cov --all-targets)
+#   mutation kill rate 100.0%  (cargo mutants, in_diff on the last change)
 #
 # Raise a floor when the measurement rises; never lower one to get green.
 # Fix forward: if a gate fails, the code (or its tests) is wrong — do not
@@ -35,9 +35,9 @@ timeout_secs = 900
 
 [coverage]
 command        = ["cargo", "llvm-cov", "--all-targets", "--lcov", "--output-path", "{lcov}"]
-# Measured at 47.1%; a small headroom lets ordinary refactors land while the
+# Measured at 52.1%; a small headroom lets ordinary refactors land while the
 # gate still blocks a real regression.
-coverage_min   = 45
+coverage_min   = 50
 total_drop_max = 0
 
 [mutation]
@@ -46,7 +46,7 @@ command       = ["cargo", "mutants", "-j2"]
 # to prove the new code is tested, not to re-prove the whole tree.
 in_diff       = true
 timeout_secs  = 3600
-kill_rate_min = 70
+kill_rate_min = 90
 
 [failure]
 max_attempts_per_gate = 3

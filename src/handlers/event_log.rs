@@ -79,13 +79,13 @@ pub fn render(event: &LogEvent) -> LogMessage {
             moderator,
             reason,
         } => LogMessage {
-            title: format!("Novo caso #{case}"),
-            description: format!("Punição `{kind}` aplicada."),
-            color: 0x5865f2,
+            title: t!("log.case.opened.title", case = case).to_string(),
+            description: t!("log.case.opened.description", kind = kind).to_string(),
+            color: CASE_COLOR,
             fields: vec![
-                ("Usuário".to_string(), format!("<@{user}>")),
-                ("Moderador".to_string(), format!("<@{moderator}>")),
-                ("Motivo".to_string(), reason.clone()),
+                (t!("log.field.user").to_string(), mention(user)),
+                (t!("log.field.moderator").to_string(), mention(moderator)),
+                (t!("log.field.reason").to_string(), reason.clone()),
             ],
         },
         LogEvent::CaseUndone {
@@ -94,22 +94,22 @@ pub fn render(event: &LogEvent) -> LogMessage {
             moderator,
             reason,
         } => LogMessage {
-            title: format!("Caso #{case} revogado"),
-            description: format!("Revogação registrada como caso #{undo_case}."),
-            color: 0xfaa61a,
-            fields: modem_reason_fields(moderator, reason),
+            title: t!("log.case.undone.title", case = case).to_string(),
+            description: t!("log.case.undone.description", undo_case = undo_case).to_string(),
+            color: UNDONE_COLOR,
+            fields: moderator_reason_fields(moderator, reason),
         },
         LogEvent::CaseReasonEdited {
             case,
             moderator,
             reason,
         } => LogMessage {
-            title: format!("Caso #{case} atualizado"),
-            description: "Motivo alterado.".to_string(),
-            color: 0x5865f2,
+            title: t!("log.case.reason_edited.title", case = case).to_string(),
+            description: t!("log.case.reason_edited.description").to_string(),
+            color: CASE_COLOR,
             fields: vec![
-                ("Moderador".to_string(), format!("<@{moderator}>")),
-                ("Novo motivo".to_string(), reason.clone()),
+                (t!("log.field.moderator").to_string(), mention(moderator)),
+                (t!("log.field.new_reason").to_string(), reason.clone()),
             ],
         },
         LogEvent::Report {
@@ -117,22 +117,37 @@ pub fn render(event: &LogEvent) -> LogMessage {
             reporter,
             message_link,
         } => LogMessage {
-            title: "Novo report".to_string(),
-            description: format!("Report via preset `{preset}`."),
-            color: 0xed4245,
+            title: t!("log.report.title").to_string(),
+            description: t!("log.report.description", preset = preset).to_string(),
+            color: REPORT_COLOR,
             fields: vec![
-                ("Reportado por".to_string(), format!("<@{reporter}>")),
-                ("Mensagem".to_string(), message_link.clone()),
+                (t!("log.field.reported_by").to_string(), mention(reporter)),
+                (t!("log.field.message").to_string(), message_link.clone()),
             ],
         },
     }
 }
 
+/// Embed color for a new or edited case.
+const CASE_COLOR: u32 = 0x5865f2;
+/// Embed color for a revocation.
+const UNDONE_COLOR: u32 = 0xfaa61a;
+/// Embed color for a report.
+const REPORT_COLOR: u32 = 0xed4245;
+
+/// Render a user id as a Discord mention.
+fn mention(id: &str) -> String {
+    format!("<@{id}>")
+}
+
 /// The two fields shared by revocation and reason-change events.
-fn modem_reason_fields(moderator: &str, reason: &str) -> Vec<(String, String)> {
+fn moderator_reason_fields(moderator: &str, reason: &str) -> Vec<(String, String)> {
     vec![
-        ("Moderador".to_string(), format!("<@{moderator}>")),
-        ("Motivo".to_string(), reason.to_string()),
+        (
+            t!("log.field.moderator").to_string(),
+            format!("<@{moderator}>"),
+        ),
+        (t!("log.field.reason").to_string(), reason.to_string()),
     ]
 }
 

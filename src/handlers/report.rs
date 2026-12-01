@@ -46,23 +46,33 @@ impl ReportData {
 /// Build the embed posted in the preset's log channel.
 pub fn report_embed(data: &ReportData) -> CreateEmbed {
     let description = if data.content.is_empty() {
-        format!(
-            "O usuário {} foi reportado por {}",
-            data.reported_user, data.reporter
+        t!(
+            "report.embed.fallback",
+            reported = data.reported_user,
+            reporter = data.reporter
         )
+        .to_string()
     } else {
         data.content.clone()
     };
 
     let mut embed = CreateEmbed::new()
-        .title("Report")
+        .title(t!("report.embed.title").to_string())
         .description(description)
-        .field("Reportado por", data.reporter.clone(), true)
-        .field("Mensagem", data.message_link.clone(), true)
+        .field(
+            t!("log.field.reported_by").to_string(),
+            data.reporter.clone(),
+            true,
+        )
+        .field(
+            t!("log.field.message").to_string(),
+            data.message_link.clone(),
+            true,
+        )
         .timestamp(data.created_at);
 
     if let Some(reason) = &data.reason {
-        embed = embed.field("Motivo", reason.clone(), false);
+        embed = embed.field(t!("log.field.reason").to_string(), reason.clone(), false);
     }
 
     if let Some(url) = &data.attachment_url {
@@ -74,12 +84,12 @@ pub fn report_embed(data: &ReportData) -> CreateEmbed {
 
 /// Prompt text sent in DM asking for the report reason.
 pub fn reason_prompt(reported_user: &str) -> String {
-    format!(
-        "Você está reportando o usuário **{reported_user}**, o que ele fez? \
-         (*máximo de {MAX_REASON_LEN} caracteres*)\n\n\
-         :loudspeaker: | *Caso tenha clicado sem querer ou não queira mais reportar, \
-         você pode ignorar esta mensagem.*"
+    t!(
+        "report.reason_prompt",
+        reported_user = reported_user,
+        max_len = MAX_REASON_LEN
     )
+    .to_string()
 }
 
 /// Post the report to the preset's log channel.
@@ -252,6 +262,48 @@ mod tests {
         let long = "x".repeat(MAX_REASON_LEN + 50);
         let result = ReportData::sanitized_reason(Some(long)).unwrap();
         assert_eq!(result.chars().count(), MAX_REASON_LEN);
+    }
+
+    fn data(reason: Option<&str>) -> ReportData {
+        ReportData {
+            reported_user: "spammer".into(),
+            reporter: "<@7>".into(),
+            message_link: "https://discord.com/x".into(),
+            content: "bad words".into(),
+            reason: reason.map(str::to_string),
+            attachment_url: None,
+            created_at: chrono::Utc::now(),
+        }
+    }
+
+    #[test]
+    fn report_embed_carries_the_report_fields() {
+        let json = serde_json::to_value(report_embed(&data(None))).unwrap();
+        assert_eq!(json["title"], "Report");
+        assert_eq!(json["description"], "bad words");
+        let fields = json["fields"].as_array().unwrap();
+        assert!(fields.iter().any(|f| f["name"] == "Reported by"));
+        assert!(fields.iter().any(|f| f["name"] == "Message"));
+        assert!(!fields.iter().any(|f| f["name"] == "Reason"));
+    }
+
+    #[test]
+    fn report_embed_includes_the_reason_when_given() {
+        let json = serde_json::to_value(report_embed(&data(Some("rude")))).unwrap();
+        let fields = json["fields"].as_array().unwrap();
+        assert!(fields
+            .iter()
+            .any(|f| f["name"] == "Reason" && f["value"] == "rude"));
+    }
+
+    #[test]
+    fn report_embed_falls_back_when_content_is_empty() {
+        let mut empty = data(None);
+        empty.content = String::new();
+        let json = serde_json::to_value(report_embed(&empty)).unwrap();
+        let description = json["description"].as_str().unwrap();
+        assert!(description.contains("spammer"));
+        assert!(description.contains("<@7>"));
     }
 
     #[test]

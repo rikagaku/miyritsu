@@ -11,14 +11,30 @@ use crate::{
 /// Render a single case as a Discord embed.
 pub fn case_embed(punishment: &Punishment) -> serenity::CreateEmbed {
     let mut embed = serenity::CreateEmbed::new()
-        .title(format!("Caso {}", punishment.case))
+        .title(t!("case.embed.title", case = punishment.case).to_string())
         .color(0x5865f2)
-        .field("Tipo", punishment.kind.to_string(), true)
-        .field("Usuário", format!("<@{}>", punishment.user_id), true)
-        .field("Moderador", format!("<@{}>", punishment.moderator_id), true)
-        .field("Motivo", punishment.reason.clone(), false)
         .field(
-            "Criado em",
+            t!("log.field.kind").to_string(),
+            punishment.kind.to_string(),
+            true,
+        )
+        .field(
+            t!("log.field.user").to_string(),
+            format!("<@{}>", punishment.user_id),
+            true,
+        )
+        .field(
+            t!("log.field.moderator").to_string(),
+            format!("<@{}>", punishment.moderator_id),
+            true,
+        )
+        .field(
+            t!("log.field.reason").to_string(),
+            punishment.reason.clone(),
+            false,
+        )
+        .field(
+            t!("case.embed.created_at").to_string(),
             punishment
                 .created_at
                 .format("%Y-%m-%d %H:%M:%S UTC")
@@ -26,14 +42,19 @@ pub fn case_embed(punishment: &Punishment) -> serenity::CreateEmbed {
             true,
         )
         .field(
-            "Revogado",
-            if punishment.undone { "sim" } else { "não" },
+            t!("case.embed.undone").to_string(),
+            t!(if punishment.undone {
+                "case.embed.yes"
+            } else {
+                "case.embed.no"
+            })
+            .to_string(),
             true,
         );
 
     if punishment.expires_at != punishment.created_at {
         embed = embed.field(
-            "Expira em",
+            t!("case.embed.expires_at").to_string(),
             punishment
                 .expires_at
                 .format("%Y-%m-%d %H:%M:%S UTC")
@@ -60,27 +81,33 @@ pub fn list_embed(
 
     let mut description = String::new();
     if total == 0 {
-        description.push_str("**Nenhum caso foi encontrado!**");
+        description.push_str(&t!("case.list.empty"));
     } else {
         for punishment in slice {
-            description.push_str(&format!(
-                "### Caso {} ({})\n**Tipo**: `{}`\n**Usuário**: <@{}>\n**Moderador**: <@{}>\n**Motivo**: {}\n\n",
-                punishment.case,
-                punishment.created_at.format("%Y-%m-%d %H:%M"),
-                punishment.kind,
-                punishment.user_id,
-                punishment.moderator_id,
-                punishment.reason,
+            description.push_str(&t!(
+                "case.list.entry",
+                case = punishment.case,
+                date = punishment.created_at.format("%Y-%m-%d %H:%M"),
+                kind = punishment.kind,
+                user = punishment.user_id,
+                moderator = punishment.moderator_id,
+                reason = punishment.reason
             ));
         }
     }
 
     serenity::CreateEmbed::new()
-        .title(format!("Casos de {}", user.name))
+        .title(t!("case.list.title", user = user.name).to_string())
         .description(description)
-        .footer(serenity::CreateEmbedFooter::new(format!(
-            "Página {page}/{total_pages} — {total} caso(s)"
-        )))
+        .footer(serenity::CreateEmbedFooter::new(
+            t!(
+                "case.list.footer",
+                page = page,
+                total_pages = total_pages,
+                total = total
+            )
+            .to_string(),
+        ))
 }
 
 /// `/case <number>`
@@ -246,4 +273,79 @@ pub async fn reason(
         .await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::domain::PunishmentType;
+    use chrono::{TimeZone, Utc};
+
+    fn case_record(undone: bool) -> Punishment {
+        let created = Utc.timestamp_millis_opt(0).single().unwrap();
+        Punishment {
+            case: 7,
+            guild_id: "g".into(),
+            user_id: "111".into(),
+            moderator_id: "222".into(),
+            kind: PunishmentType::Warn,
+            reason: "spam".into(),
+            created_at: created,
+            expires_at: created,
+            undone,
+        }
+    }
+
+    fn json_of(embed: &serenity::CreateEmbed) -> serde_json::Value {
+        serde_json::to_value(embed).unwrap()
+    }
+
+    #[test]
+    fn case_embed_carries_the_case_details() {
+        let json = json_of(&case_embed(&case_record(false)));
+        assert_eq!(json["title"], "Case 7");
+        assert_eq!(json["color"], 0x5865f2);
+        let fields = json["fields"].as_array().unwrap();
+        assert!(fields
+            .iter()
+            .any(|f| f["name"] == "Reason" && f["value"] == "spam"));
+        assert!(fields
+            .iter()
+            .any(|f| f["name"] == "Revoked" && f["value"] == "no"));
+    }
+
+    #[test]
+    fn case_embed_marks_a_revoked_case() {
+        let json = json_of(&case_embed(&case_record(true)));
+        let fields = json["fields"].as_array().unwrap();
+        assert!(fields
+            .iter()
+            .any(|f| f["name"] == "Revoked" && f["value"] == "yes"));
+    }
+
+    #[test]
+    fn case_embed_shows_expiry_only_when_it_differs() {
+        let mut expired = case_record(false);
+        expired.expires_at = expired.created_at + chrono::Duration::hours(1);
+        let json = json_of(&case_embed(&expired));
+        let fields = json["fields"].as_array().unwrap();
+        assert!(fields.iter().any(|f| f["name"] == "Expires at"));
+    }
+
+    #[test]
+    fn list_embed_reports_when_there_are_no_cases() {
+        let user = serenity::all::User::default();
+        let json = json_of(&list_embed(&user, &[], 1, 5));
+        assert_eq!(json["description"], "**No case was found!**");
+    }
+
+    #[test]
+    fn list_embed_renders_the_cases_of_the_page() {
+        let user = serenity::all::User::default();
+        let cases = vec![case_record(false), case_record(true)];
+        let json = json_of(&list_embed(&user, &cases, 1, 5));
+        let description = json["description"].as_str().unwrap();
+        assert!(description.contains("spam"));
+        assert!(description.contains("Case 7"));
+    }
 }
