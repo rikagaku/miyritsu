@@ -97,3 +97,6 @@ pearl.embed.jump:
     en: "Jump"
 pearl.embed.jump_link:
     en: "open original"
+
+suggestion.body:
+    en: "**%{subject}** by <@%{author}>\n\n%{body}\n\nReact with 👍 or 👎 to vote."
