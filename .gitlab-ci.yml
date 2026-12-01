@@ -115,7 +115,9 @@ guardrails:
   cache: {}
   before_script:
     - apt-get update -qq
-    - apt-get install -y -qq --no-install-recommends pkg-config libssl-dev libsqlite3-dev git curl > /dev/null
+    # build-essential provides c++: rust-code-analysis-cli builds tree-sitter
+    # grammars from C/C++ sources.
+    - apt-get install -y -qq --no-install-recommends pkg-config libssl-dev libsqlite3-dev git curl build-essential > /dev/null
     # Gate tools, installed once. Pin the versions for reproducibility.
     - rustup component add llvm-tools-preview clippy rustfmt
     - cargo install --locked cargo-llvm-cov@0.8.7 cargo-mutants@27.1.0
@@ -123,6 +125,11 @@ guardrails:
     # mido is an external runner; pin the release we validated against.
     - curl -fsSL https://raw.githubusercontent.com/alessandromalacarne/mido/v0.5.0/install.sh | sh
     - export PATH="$HOME/.local/bin:$PATH"
+    # cargo-llvm-cov finds llvm-tools-preview inside the toolchain; point it at
+    # the binary rustup just installed so it never guesses.
+    - export LLVM_COV="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-cov"
+    - export LLVM_PROFDATA="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-profdata"
+    - ls -l "$LLVM_COV" "$LLVM_PROFDATA"
   script:
     - mido
   rules:
