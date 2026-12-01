@@ -116,3 +116,43 @@ async fn creating_a_preset_for_an_unknown_guild_creates_the_guild() {
 
     assert_eq!(presets.list("g-unknown").await.unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn report_can_be_reverted() {
+    // #36: a reported message must be reportable again after a revert.
+    use crate::db::domain::{AutoReportPreset, PresetKind};
+    use crate::db::repository::PresetRepository;
+    use crate::db::sqlite::SqlitePresetRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let presets = SqlitePresetRepository::new(pool);
+
+    presets
+        .create(AutoReportPreset {
+            id: "p1".into(),
+            guild_id: "g".into(),
+            name: "test".into(),
+            kind: PresetKind::Report,
+            chat_id: "1".into(),
+            log_chat_id: "2".into(),
+            emoji: "⭐".into(),
+            emoji_id: None,
+            custom_emoji: false,
+            react_new_messages: true,
+            already_reported: vec![],
+        })
+        .await
+        .unwrap();
+
+    presets.mark_reported("g", "test", "msg-1").await.unwrap();
+    let marked = &presets.list("g").await.unwrap()[0].already_reported;
+    assert_eq!(marked, &vec!["msg-1".to_string()]);
+
+    assert!(presets.unmark_reported("g", "test", "msg-1").await.unwrap());
+    assert!(presets.list("g").await.unwrap()[0]
+        .already_reported
+        .is_empty());
+
+    // Reverting twice is not an error, but reports "nothing was reverted".
+    assert!(!presets.unmark_reported("g", "test", "msg-1").await.unwrap());
+}
