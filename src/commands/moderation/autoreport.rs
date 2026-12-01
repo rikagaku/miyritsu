@@ -260,20 +260,13 @@ pub async fn report(
     matchs::ephemeral(&ctx, ephemeral).await?;
     let handler = handler(ctx).await?;
 
-    let reference = parse_message_ref(&message).ok_or_else(|| {
-        BotErr::user(
-            t!("reply.autoreport.invalid_message_id").to_string(),
-            ErrorKind::InvalidValue,
-        )
-    })?;
-
+    let reference = parse_message_ref(&message).ok_or_else(invalid_message)?;
     let channel_id = resolve_channel(&reference, ctx.channel_id());
-    let message_id = serenity::all::MessageId::new(reference.message_id.parse().map_err(|_| {
-        BotErr::user(
-            t!("reply.autoreport.invalid_message_id").to_string(),
-            ErrorKind::InvalidValue,
-        )
-    })?);
+    let message_id = reference
+        .message_id
+        .parse()
+        .map(serenity::all::MessageId::new)
+        .map_err(|_| invalid_message())?;
 
     let preset = handler
         .find_report_by_chat(&channel_id.get().to_string())
@@ -295,25 +288,46 @@ pub async fn report(
         return Ok(());
     }
 
+    record_and_send(ctx, &preset, &reference.message_id, message_id, channel_id).await?;
+
+    ctx.say(t!("reply.autoreport.reported", name = preset.name))
+        .await?;
+    Ok(())
+}
+
+/// Mark the message as reported and post the report.
+async fn record_and_send(
+    ctx: Context<'_>,
+    preset: &crate::db::domain::AutoReportPreset,
+    message_id_raw: &str,
+    message_id: serenity::all::MessageId,
+    channel_id: serenity::all::ChannelId,
+) -> Result<(), BotErr> {
     ctx.data()
         .repositories
         .presets
-        .mark_reported(&preset.guild_id, &preset.name, &reference.message_id)
+        .mark_reported(&preset.guild_id, &preset.name, message_id_raw)
         .await?;
 
     crate::handlers::report::handle_reaction(
         ctx.serenity_context().http.clone(),
         ctx.data(),
-        &preset,
+        preset,
         ctx.author().id,
         message_id,
         channel_id,
     )
     .await;
 
-    ctx.say(t!("reply.autoreport.reported", name = preset.name))
-        .await?;
     Ok(())
+}
+
+/// The user-facing error for an unusable message reference.
+fn invalid_message() -> BotErr {
+    BotErr::user(
+        t!("reply.autoreport.invalid_message_id").to_string(),
+        ErrorKind::InvalidValue,
+    )
 }
 
 /// Turn internal validation errors into user-facing errors where appropriate.

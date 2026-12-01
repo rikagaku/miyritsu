@@ -77,11 +77,39 @@ Run the same checks CI runs:
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
+cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-targets
 ```
 
 Everything must pass. `clippy` is treated as an error gate, not a suggestion.
+
+### The verification ladder (mido)
+
+Beyond fmt/clippy/test, the repo runs [`mido`](https://github.com/alessandromalacarne/mido)
+— a six-gate ladder (syntax → size → analysis → tests → coverage → mutation)
+configured in `.mido.toml`. The mutation gate is what proves the tests actually
+assert: mutants that survive mean the tests miss real regressions.
+
+Install the tools once (they also ship in a `nix develop` shell):
+
+```bash
+cargo install --locked cargo-llvm-cov cargo-mutants tokei rust-code-analysis-cli
+rustup component add llvm-tools-preview
+curl -fsSL https://raw.githubusercontent.com/alessandromalacarne/mido/v0.5.0/install.sh | sh
+```
+
+Then run the ladder before pushing:
+
+```bash
+mido                       # the whole ladder, change-scoped mutation
+mido --gate size           # one gate
+mido --json                # machine-readable verdict
+```
+
+Exit codes: `0` ship-ready, `1` a gate failed, `2` a gate could not run
+(`INCOMPLETE`, e.g. a missing tool — never a pass). The floors in `.mido.toml`
+were measured on this repo; raise them as coverage improves, never lower them
+to get a green run.
 
 ## Branching and merge requests
 

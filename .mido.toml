@@ -1,0 +1,52 @@
+# .mido.toml — verification ladder for miyritsu.
+#
+# The thresholds below were measured against this repo, so they encode the
+# current floor rather than an aspiration:
+#
+#   line coverage       47.1%  (cargo llvm-cov --all-targets)
+#   mutation kill rate  73.0%  (cargo mutants, in_diff on the last change)
+#
+# Raise a floor when the measurement rises; never lower one to get green.
+# Fix forward: if a gate fails, the code (or its tests) is wrong — do not
+# relax a threshold or an assertion to make the ladder pass.
+
+version = 1
+
+[syntax]
+format    = ["cargo", "fmt", "--all", "--", "--check"]
+lint      = ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"]
+typecheck = ["cargo", "check", "--all-targets"]
+
+[size]
+tool           = "tokei"
+file_loc     = { warn = 300, fail = 500 }
+function_loc = { warn = 40,  fail = 60  }
+complexity   = { warn = 10,  fail = 15  }
+nesting      = { warn = 3,   fail = 4   }
+
+[analysis]
+tool    = "rust-code-analysis"
+mi_min        = 20
+cognitive_max = 15
+
+[tests]
+command      = ["cargo", "test", "--all-targets"]
+timeout_secs = 900
+
+[coverage]
+command        = ["cargo", "llvm-cov", "--all-targets", "--lcov", "--output-path", "{lcov}"]
+# Measured at 47.1%; a small headroom lets ordinary refactors land while the
+# gate still blocks a real regression.
+coverage_min   = 45
+total_drop_max = 0
+
+[mutation]
+command       = ["cargo", "mutants", "-j2"]
+# Scope the sweep to the change: mutation is the slow gate and the point is
+# to prove the new code is tested, not to re-prove the whole tree.
+in_diff       = true
+timeout_secs  = 3600
+kill_rate_min = 70
+
+[failure]
+max_attempts_per_gate = 3

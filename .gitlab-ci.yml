@@ -100,6 +100,36 @@ test:
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "master"
 
+# The full verification ladder: syntax → size → analysis → tests → coverage
+# → mutation. This is the gate that proves the tests actually assert, which
+# fmt/clippy/test alone do not.
+#
+# It installs its own toolchain pieces, so it does not inherit the cargo cache
+# (mutation and coverage write their own multi-GB target dirs).
+#
+# Mutation is the expensive gate and is scoped to the change (in_diff), so this
+# runs on merge requests and protected branches; a plain push to develop still
+# gets it because that branch is protected.
+guardrails:
+  stage: test
+  cache: {}
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends pkg-config libssl-dev libsqlite3-dev git curl > /dev/null
+    # Gate tools, installed once. Pin the versions for reproducibility.
+    - rustup component add llvm-tools-preview clippy rustfmt
+    - cargo install --locked cargo-llvm-cov@0.8.7 cargo-mutants@27.1.0
+    - cargo install --locked tokei@14.0.0 rust-code-analysis-cli@0.0.25
+    # mido is an external runner; pin the release we validated against.
+    - curl -fsSL https://raw.githubusercontent.com/alessandromalacarne/mido/v0.5.0/install.sh | sh
+    - export PATH="$HOME/.local/bin:$PATH"
+  script:
+    - mido
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "master"
+
 build:
   stage: build
   script:

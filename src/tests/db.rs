@@ -158,6 +158,113 @@ async fn report_can_be_reverted() {
 }
 
 #[tokio::test]
+async fn permissions_can_be_read_and_updated() {
+    use crate::db::repository::CommandPermissionRepository;
+    use crate::db::sqlite::SqliteCommandPermissionRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let permissions = SqliteCommandPermissionRepository::new(pool);
+
+    permissions.ensure("g", &["kick"]).await.unwrap();
+
+    let stored = permissions.get("g", "kick").await.unwrap().unwrap();
+    assert_eq!(stored.allowed, "private");
+
+    permissions
+        .set_allowed("g", "kick", "public")
+        .await
+        .unwrap();
+    assert_eq!(
+        permissions.get("g", "kick").await.unwrap().unwrap().allowed,
+        "public"
+    );
+
+    // Unknown commands are absent.
+    assert_eq!(permissions.get("g", "missing").await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn presets_can_be_deleted_and_report_flags_round_trip() {
+    use crate::db::domain::{AutoReportPreset, PresetKind};
+    use crate::db::repository::PresetRepository;
+    use crate::db::sqlite::SqlitePresetRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let presets = SqlitePresetRepository::new(pool);
+
+    presets
+        .create(AutoReportPreset {
+            id: "p1".into(),
+            guild_id: "g".into(),
+            name: "test".into(),
+            kind: PresetKind::Report,
+            chat_id: "1".into(),
+            log_chat_id: "2".into(),
+            emoji: "⭐".into(),
+            emoji_id: Some("999".into()),
+            custom_emoji: true,
+            react_new_messages: true,
+            already_reported: vec![],
+        })
+        .await
+        .unwrap();
+
+    // The boolean/integer columns survive the round trip.
+    let stored = &presets.list("g").await.unwrap()[0];
+    assert!(stored.custom_emoji);
+    assert!(stored.react_new_messages);
+    assert_eq!(stored.emoji_id.as_deref(), Some("999"));
+
+    // Reporting the same message twice is idempotent.
+    presets.mark_reported("g", "test", "m1").await.unwrap();
+    presets.mark_reported("g", "test", "m1").await.unwrap();
+    assert_eq!(
+        presets.list("g").await.unwrap()[0].already_reported.len(),
+        1
+    );
+
+    presets.delete("g", "test").await.unwrap();
+    assert!(presets.list("g").await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn guild_list_returns_every_case() {
+    let repo = repository().await;
+    repo.add(new_case("u1", "m1", "g1")).await.unwrap();
+    repo.add(new_case("u2", "m1", "g1")).await.unwrap();
+    repo.add(new_case("u1", "m1", "g2")).await.unwrap();
+
+    let cases = repo.list_by_guild("g1").await.unwrap();
+    assert_eq!(cases.len(), 2);
+    assert!(repo.list_by_guild("empty").await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn users_are_upserted_and_found() {
+    use crate::db::repository::UserRepository;
+    use crate::db::sqlite::SqliteUserRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let users = SqliteUserRepository::new(pool);
+
+    assert_eq!(users.find("u1").await.unwrap(), None);
+
+    let stored = users.upsert("u1", true).await.unwrap();
+    assert_eq!(stored.id, "u1");
+    assert!(stored.is_moderator);
+
+    let found = users.find("u1").await.unwrap().unwrap();
+    assert!(found.is_moderator);
+
+    // Upsert flips the flag in place.
+    users.upsert("u1", false).await.unwrap();
+    assert!(!users.find("u1").await.unwrap().unwrap().is_moderator);
+
+    // Unknown ids are still absent.
+    assert_eq!(users.find("missing").await.unwrap(), None);
+}
+
+#[tokio::test]
 async fn guild_log_channel_is_stored_and_cleared() {
     use crate::db::repository::GuildRepository;
     use crate::db::sqlite::SqliteGuildRepository;
@@ -205,12 +312,16 @@ async fn feedback_is_stored_with_and_without_a_guild() {
     let pool = connect("sqlite::memory:").await.expect("in-memory db");
     let feedback = SqliteFeedbackRepository::new(pool);
 
+    // Distinct timestamps so "newest first" is deterministic.
+    let earlier = Utc::now();
+    let later = earlier + chrono::Duration::seconds(1);
+
     let stored = feedback
         .add(NewFeedback {
             guild_id: Some("g1".into()),
             author_id: "7".into(),
             message: "great bot".into(),
-            created_at: Utc::now(),
+            created_at: earlier,
         })
         .await
         .unwrap();
@@ -223,7 +334,7 @@ async fn feedback_is_stored_with_and_without_a_guild() {
             guild_id: None,
             author_id: "8".into(),
             message: "from a DM".into(),
-            created_at: Utc::now(),
+            created_at: later,
         })
         .await
         .unwrap();
