@@ -42,6 +42,17 @@ CREATE INDEX IF NOT EXISTS idx_punishments_user    ON punishments (user_id);
 CREATE INDEX IF NOT EXISTS idx_punishments_mod     ON punishments (moderator_id);
 CREATE INDEX IF NOT EXISTS idx_punishments_guild   ON punishments (guild_id);
 
+-- Instance of a case's log message, so it can be edited in place (#26).
+-- A case has at most one log message per guild.
+CREATE TABLE IF NOT EXISTS case_messages (
+    guild_id    TEXT NOT NULL,
+    case_number INTEGER NOT NULL,
+    channel_id  TEXT NOT NULL,
+    message_id  TEXT NOT NULL,
+    PRIMARY KEY (guild_id, case_number),
+    FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS auto_report_presets (
     id                 TEXT PRIMARY KEY,
     guild_id           TEXT NOT NULL,

@@ -197,6 +197,63 @@ async fn setting_a_log_channel_creates_an_unknown_guild() {
 }
 
 #[tokio::test]
+async fn case_messages_are_stored_upserted_and_fetched() {
+    use crate::db::domain::CaseMessage;
+
+    let repo = repository().await;
+    let case = repo.add(new_case("u1", "m1", "g1")).await.unwrap();
+
+    assert_eq!(repo.case_message("g1", case.case).await.unwrap(), None);
+
+    repo.set_case_message(CaseMessage {
+        guild_id: "g1".into(),
+        case: case.case,
+        channel_id: "900".into(),
+        message_id: "5000".into(),
+    })
+    .await
+    .unwrap();
+
+    let stored = repo.case_message("g1", case.case).await.unwrap().unwrap();
+    assert_eq!(stored.channel_id, "900");
+    assert_eq!(stored.message_id, "5000");
+
+    // Publishing again replaces the tracked message instead of duplicating.
+    repo.set_case_message(CaseMessage {
+        guild_id: "g1".into(),
+        case: case.case,
+        channel_id: "901".into(),
+        message_id: "6000".into(),
+    })
+    .await
+    .unwrap();
+
+    let stored = repo.case_message("g1", case.case).await.unwrap().unwrap();
+    assert_eq!(stored.channel_id, "901");
+    assert_eq!(stored.message_id, "6000");
+}
+
+#[tokio::test]
+async fn case_messages_are_scoped_per_guild() {
+    use crate::db::domain::CaseMessage;
+
+    let repo = repository().await;
+    let case = repo.add(new_case("u1", "m1", "g1")).await.unwrap();
+
+    repo.set_case_message(CaseMessage {
+        guild_id: "g1".into(),
+        case: case.case,
+        channel_id: "900".into(),
+        message_id: "5000".into(),
+    })
+    .await
+    .unwrap();
+
+    // Same case number, different guild: no message.
+    assert_eq!(repo.case_message("g2", case.case).await.unwrap(), None);
+}
+
+#[tokio::test]
 async fn connects_to_a_database_created_before_the_log_column() {
     // Regression: CREATE TABLE IF NOT EXISTS does not add a column to an
     // existing table, so an old database must be migrated on connect.
