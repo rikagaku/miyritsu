@@ -9,7 +9,8 @@ use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
 
 use super::domain::{
-    AutoReportPreset, CommandPermission, Guild, NewPunishment, Punishment, PunishmentType, User,
+    AutoReportPreset, CaseMessage, CommandPermission, Guild, NewPunishment, Punishment,
+    PunishmentType, User,
 };
 use super::repository::{
     CommandPermissionRepository, GuildRepository, PresetRepository, PunishmentRepository,
@@ -373,6 +374,44 @@ impl PunishmentRepository for SqlitePunishmentRepository {
             .execute(&self.pool)
             .await?;
         Ok(())
+    }
+
+    async fn set_case_message(&self, message: CaseMessage) -> Result<(), BotErr> {
+        ensure_guild(&self.pool, &message.guild_id).await?;
+
+        sqlx::query(
+            "INSERT INTO case_messages (guild_id, case_number, channel_id, message_id)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(guild_id, case_number) DO UPDATE SET
+                 channel_id = excluded.channel_id,
+                 message_id = excluded.message_id",
+        )
+        .bind(&message.guild_id)
+        .bind(message.case)
+        .bind(&message.channel_id)
+        .bind(&message.message_id)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
+
+    async fn case_message(&self, guild_id: &str, case: i64) -> Result<Option<CaseMessage>, BotErr> {
+        let row = sqlx::query(
+            "SELECT guild_id, case_number, channel_id, message_id
+             FROM case_messages WHERE guild_id = ?1 AND case_number = ?2",
+        )
+        .bind(guild_id)
+        .bind(case)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(|row| CaseMessage {
+            guild_id: row.get("guild_id"),
+            case: row.get("case_number"),
+            channel_id: row.get("channel_id"),
+            message_id: row.get("message_id"),
+        }))
     }
 }
 

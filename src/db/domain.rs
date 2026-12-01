@@ -58,6 +58,15 @@ pub struct NewPunishment {
     pub expires_at: DateTime<Utc>,
 }
 
+/// Where a case's log message lives, so it can be edited in place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaseMessage {
+    pub guild_id: String,
+    pub case: i64,
+    pub channel_id: String,
+    pub message_id: String,
+}
+
 /// Who can use a command in a given guild.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandPermission {

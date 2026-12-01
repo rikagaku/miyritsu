@@ -7,7 +7,9 @@
 
 use async_trait::async_trait;
 
-use super::domain::{AutoReportPreset, CommandPermission, Guild, NewPunishment, Punishment, User};
+use super::domain::{
+    AutoReportPreset, CaseMessage, CommandPermission, Guild, NewPunishment, Punishment, User,
+};
 use crate::handlers::error::BotErr;
 
 /// Guild records (upsert on join, lookup by id).
@@ -39,6 +41,10 @@ pub trait PunishmentRepository: Send + Sync {
     async fn undo(&self, guild_id: &str, case: i64) -> Result<(), BotErr>;
     /// Change the reason of an existing case.
     async fn edit_reason(&self, guild_id: &str, case: i64, reason: &str) -> Result<(), BotErr>;
+    /// Remember the log message published for a case (one per case).
+    async fn set_case_message(&self, message: CaseMessage) -> Result<(), BotErr>;
+    /// The log message published for a case, if any.
+    async fn case_message(&self, guild_id: &str, case: i64) -> Result<Option<CaseMessage>, BotErr>;
 }
 
 /// Per-guild command authorization.

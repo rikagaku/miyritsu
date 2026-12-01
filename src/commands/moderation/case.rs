@@ -187,10 +187,11 @@ pub async fn undo(
         )
         .await?;
 
-    crate::handlers::event_log::emit(
+    crate::handlers::event_log::edit_case(
         ctx.serenity_context().http.clone(),
         ctx.data(),
         guild_id,
+        case_number,
         crate::handlers::event_log::LogEvent::CaseUndone {
             case: case_number,
             undo_case: undo_case.case,
@@ -228,10 +229,11 @@ pub async fn reason(
 
     handler.edit_reason(case_number, &new_reason).await?;
 
-    crate::handlers::event_log::emit(
+    crate::handlers::event_log::edit_case(
         ctx.serenity_context().http.clone(),
         ctx.data(),
         guild_id,
+        case_number,
         crate::handlers::event_log::LogEvent::CaseReasonEdited {
             case: case_number,
             moderator: ctx.author().id.get().to_string(),

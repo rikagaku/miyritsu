@@ -28,10 +28,11 @@ pub async fn action(
         )
         .await?;
 
-    crate::handlers::event_log::emit(
+    crate::handlers::event_log::emit_case(
         ctx.serenity_context().http.clone(),
         ctx.data(),
         guild_id,
+        case.case,
         crate::handlers::event_log::LogEvent::CaseOpened {
             case: case.case,
             kind: PunishmentType::Warn.to_string(),
