@@ -9,7 +9,7 @@ use async_trait::async_trait;
 
 use super::domain::{
     AutoReportPreset, CaseMessage, CommandPermission, Feedback, Guild, NewFeedback, NewPunishment,
-    Punishment, User,
+    NewThread, Punishment, ThreadEdit, ThreadRecord, User,
 };
 use crate::handlers::error::BotErr;
 
@@ -101,6 +101,43 @@ pub trait FeedbackRepository: Send + Sync {
     async fn list(&self) -> Result<Vec<Feedback>, BotErr>;
 }
 
+/// Forum threads tracked by the bot (#50).
+#[async_trait]
+pub trait ThreadRepository: Send + Sync {
+    /// Index a new thread, assigning it a local id.
+    ///
+    /// Fails with `AlreadyExists` when the same Discord thread is indexed
+    /// twice in the same guild.
+    async fn create(&self, thread: NewThread) -> Result<ThreadRecord, BotErr>;
+    /// A thread by its Discord thread id.
+    async fn find(&self, guild_id: &str, thread_id: &str) -> Result<Option<ThreadRecord>, BotErr>;
+    /// A thread by its local id.
+    async fn get(&self, id: &str) -> Result<Option<ThreadRecord>, BotErr>;
+    /// Every thread indexed for a forum channel, oldest first.
+    async fn list_by_channel(
+        &self,
+        guild_id: &str,
+        channel_id: &str,
+    ) -> Result<Vec<ThreadRecord>, BotErr>;
+    /// Every thread opened by a user in a forum channel, oldest first.
+    async fn list_by_owner(
+        &self,
+        guild_id: &str,
+        channel_id: &str,
+        owner_id: &str,
+    ) -> Result<Vec<ThreadRecord>, BotErr>;
+    /// Apply a partial update. Returns the stored record, or `None` when the
+    /// thread is not indexed.
+    async fn update(
+        &self,
+        guild_id: &str,
+        thread_id: &str,
+        edit: ThreadEdit,
+    ) -> Result<Option<ThreadRecord>, BotErr>;
+    /// Remove a thread from the index. Returns whether it existed.
+    async fn delete(&self, guild_id: &str, thread_id: &str) -> Result<bool, BotErr>;
+}
+
 /// Bundles every repository so handlers receive a single object.
 #[derive(Clone)]
 pub struct Repositories {
@@ -110,4 +147,5 @@ pub struct Repositories {
     pub permissions: std::sync::Arc<dyn CommandPermissionRepository>,
     pub presets: std::sync::Arc<dyn PresetRepository>,
     pub feedback: std::sync::Arc<dyn FeedbackRepository>,
+    pub threads: std::sync::Arc<dyn ThreadRepository>,
 }
