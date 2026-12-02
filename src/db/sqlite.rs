@@ -10,11 +10,11 @@ use sqlx::Row;
 
 use super::domain::{
     AutoReportPreset, CaseMessage, CommandPermission, Feedback, Guild, NewFeedback, NewPunishment,
-    Punishment, PunishmentType, User,
+    NewThread, Punishment, PunishmentType, ThreadEdit, ThreadRecord, ThreadState, User,
 };
 use super::repository::{
     CommandPermissionRepository, FeedbackRepository, GuildRepository, PresetRepository,
-    PunishmentRepository, UserRepository,
+    PunishmentRepository, ThreadRepository, UserRepository,
 };
 use crate::handlers::error::{BotErr, ErrorKind};
 
@@ -154,6 +154,11 @@ pub struct SqliteFeedbackRepository {
     pool: SqlitePool,
 }
 
+/// SQLite adapter for forum threads.
+pub struct SqliteThreadRepository {
+    pool: SqlitePool,
+}
+
 impl SqliteGuildRepository {
     /// Build the adapter over a shared connection pool.
     pub fn new(pool: SqlitePool) -> Self {
@@ -196,11 +201,19 @@ impl SqliteFeedbackRepository {
     }
 }
 
+impl SqliteThreadRepository {
+    /// Build the adapter over a shared connection pool.
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+}
+
 mod feedback;
 mod guild;
 mod permission;
 mod preset;
 mod punishment;
+mod thread;
 mod user;
 
 #[cfg(test)]
