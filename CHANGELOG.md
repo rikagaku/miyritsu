@@ -4,6 +4,22 @@ All notable changes to Miyritsu are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Forum thread index** (`#50`): a repository, a SQLite adapter and a
+  handler for tracking forum threads (create, find, list, rename, lock,
+  archive, delete) with validated names and tags.
+- **Topcases** (`#47`): one forum thread per moderation topic. Cases are
+  linked to topics, and the thread renders the topic's history on demand.
+  Commands: `/topcase open|view|assign|rename|archive|lock|list`.
+- **Pearl** (`#5`): `/pearl <channel>` resurfaces a random old meme from the
+  community's pearl channel, showing its text, author and a jump link.
+- **Tickets and suggestions** (`#27`): `/ticket` opens a private staff ticket
+  (one open per member); `/suggest` posts a suggestion and adds the vote
+  reactions, and `/suggest tally` reports the score of a suggestion.
+
 ## [2.1.0] - 2026-12-01
 
 Quality-of-life release for moderation: a per-guild event log, three new
