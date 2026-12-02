@@ -1,0 +1,21 @@
+#!/bin/sh
+#
+# Reject any AI-assistant co-author trailer (CommandCode and friends).
+#
+# This is a local guard rail: it catches the mistake at commit time, before
+# it reaches history. It is deliberately copy-pasteable into any repository:
+#
+#   cp scripts/hooks/commit-msg .git/hooks/commit-msg
+#   chmod +x .git/hooks/commit-msg
+#
+# Commits must be authored only under the user's own identity. If a trailer
+# like this already slipped into history, use scripts/hooks/scan-coauthor.sh.
+
+msg_file="$1"
+
+if grep -iqE '^[[:space:]]*co-authored-by:[[:space:]]*.*(command[- ]?code)' "$msg_file"; then
+    echo "commit-msg: refusing a CommandCode co-author trailer" >&2
+    echo "commit-msg: commits must be authored only under your own e-mail." >&2
+    echo "commit-msg: remove the 'Co-authored-by: CommandCodeBot' line." >&2
+    exit 1
+fi

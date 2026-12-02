@@ -81,6 +81,19 @@ fmt:
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == "master"
 
+# Reject any AI-assistant co-author in history. Commits must be authored only
+# under the maintainer's own identity; the trailer is the usual leak.
+commits:
+  stage: lint
+  cache: {}
+  before_script: []
+  script:
+    - sh scripts/hooks/scan-coauthor.sh
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "master"
+
 clippy:
   stage: lint
   script:

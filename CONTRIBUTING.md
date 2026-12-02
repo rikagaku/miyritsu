@@ -159,6 +159,12 @@ Resolves #123
 Common types: `feat`, `fix`, `refactor`, `docs`, `build`, `chore`, `test`, `ci`.
 
 - Write the summary in the imperative mood ("add", not "added").
+- **Never add an AI-assistant co-author trailer.** No `Co-authored-by:
+  CommandCodeBot`, or any other agent identity: commits are authored only
+  under the maintainer's own e-mail. This is enforced twice — a `commit-msg`
+  hook (`scripts/hooks/commit-msg`) rejects the commit locally, and the
+  `commits` CI job (`scripts/hooks/scan-coauthor.sh`) fails the pipeline if
+  one ever reaches history.
 - Put the affected area in the scope when it helps: `feat(rust): ...`,
   `ci: ...`, `docs: ...`.
 - Reference the issue in the body.
@@ -175,6 +181,37 @@ Common types: `feat`, `fix`, `refactor`, `docs`, `build`, `chore`, `test`, `ci`.
 - Document public items with `///` doc comments — `cargo doc` must stay clean.
 - Add tests for behavior you introduce; unit tests live next to the code,
   integration tests in `src/tests/`.
+
+## Commit identity guard
+
+Any project may reuse these scripts as-is (`scripts/hooks/`):
+
+| Script | Purpose |
+| --- | --- |
+| `commit-msg` | Git hook: rejects a commit whose message names a CommandCode co-author |
+| `scan-coauthor.sh` | Fails if history carries a CommandCode trailer or an agent e-mail; also meant for CI |
+| `strip-coauthor.sh` | `git filter-branch --msg-filter` that removes existing trailers |
+
+Enable it in a clone with:
+
+```bash
+sh scripts/hooks/install.sh        # copies commit-msg into .git/hooks
+sh scripts/hooks/scan-coauthor.sh  # verify the whole history
+```
+
+The e-mail marks an agent, not the display name: a maintainer's own name may
+legitimately contain "Commandcode", while an agent commits as
+`<noreply@commandcode.ai>`. To clean a history that already has trailers:
+
+```bash
+git bundle create /tmp/pre-rewrite.bundle --all   # back up first
+git filter-branch -f --msg-filter scripts/hooks/strip-coauthor.sh \
+    --tag-name-filter cat -- --all
+git push --force origin <branches>
+```
+
+Note that `master`, `develop` and release branches are protected on the
+server, so the rewrite must be run by someone allowed to force-push them.
 
 ## Reporting bugs and requesting features
 
