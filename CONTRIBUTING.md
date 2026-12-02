@@ -42,11 +42,34 @@ src/
   commands/     slash commands, grouped by area (moderation, conf, util)
   db/           domain types, repository traits, SQLite adapter, schema
   handlers/     cross-cutting behavior: errors, logging, permissions,
-                events, presets, reports, punishment service
+                events, presets, reports, punishment service, threads,
+                topcases, tickets and suggestions
   utils/        small helpers (duration parsing, filters, matches)
   tests/        integration tests
 locales/        translations (en-US, pt-BR)
 ```
+
+### Forum features (#50, #47, #27)
+
+Three features build on the same idea: a Discord **forum thread** is the
+visible artifact, and the bot keeps a local index of it.
+
+- `handlers/thread.rs` — the base layer: validate names and tags, index a
+  thread, and rename, lock or archive it. Everything else builds on it.
+- `handlers/topcase.rs` — a topcase is one thread per moderation topic,
+  tagged with a topic slug. Cases are linked to topics in `case_topics`,
+  so the thread can render the topic's history on demand.
+- `handlers/request.rs` — tickets and suggestions. A ticket is a private
+  thread (one open per member); a suggestion is a public thread whose
+  reactions are tallied into a score.
+
+When adding a forum feature, depend on `ThreadRepository`/`ThreadHandler`
+rather than talking to the Discord thread API directly: the index is what
+makes a thread findable again on the next interaction.
+
+Two `schema.sql` rules matter here: the loader splits the file on statement
+terminators, so a comment can never be a standalone statement and can never
+contain a terminator — keep it inside a statement or as the leading comment.
 
 The important rule: **handlers and commands depend on the repository traits in
 `src/db/repository.rs`, never on SQL directly.** All queries live in
