@@ -138,6 +138,19 @@ pub trait ThreadRepository: Send + Sync {
     async fn delete(&self, guild_id: &str, thread_id: &str) -> Result<bool, BotErr>;
 }
 
+/// Topic grouping for cases (#47).
+#[async_trait]
+pub trait CaseTopicRepository: Send + Sync {
+    /// Attach a case to a topic, replacing any previous topic. Idempotent.
+    async fn assign(&self, guild_id: &str, case: i64, topic: &str) -> Result<(), BotErr>;
+    /// The topic a case belongs to, if any.
+    async fn topic_of(&self, guild_id: &str, case: i64) -> Result<Option<String>, BotErr>;
+    /// Every case in a topic, newest first.
+    async fn cases_in_topic(&self, guild_id: &str, topic: &str) -> Result<Vec<Punishment>, BotErr>;
+    /// Every topic that has at least one case, alphabetically.
+    async fn list_topics(&self, guild_id: &str) -> Result<Vec<String>, BotErr>;
+}
+
 /// Bundles every repository so handlers receive a single object.
 #[derive(Clone)]
 pub struct Repositories {
@@ -148,4 +161,5 @@ pub struct Repositories {
     pub presets: std::sync::Arc<dyn PresetRepository>,
     pub feedback: std::sync::Arc<dyn FeedbackRepository>,
     pub threads: std::sync::Arc<dyn ThreadRepository>,
+    pub case_topics: std::sync::Arc<dyn CaseTopicRepository>,
 }
