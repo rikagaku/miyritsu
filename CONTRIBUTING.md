@@ -159,6 +159,10 @@ Resolves #123
 Common types: `feat`, `fix`, `refactor`, `docs`, `build`, `chore`, `test`, `ci`.
 
 - Write the summary in the imperative mood ("add", not "added").
+- **Never add an AI-assistant co-author trailer.** No `Co-authored-by:
+  CommandCodeBot`, or any other agent identity: commits are authored only
+  under the maintainer's own e-mail. See [Shared git hooks](#shared-git-hooks)
+  for the local hook and the CI check that enforce it.
 - Put the affected area in the scope when it helps: `feat(rust): ...`,
   `ci: ...`, `docs: ...`.
 - Reference the issue in the body.
@@ -175,6 +179,50 @@ Common types: `feat`, `fix`, `refactor`, `docs`, `build`, `chore`, `test`, `ci`.
 - Document public items with `///` doc comments — `cargo doc` must stay clean.
 - Add tests for behavior you introduce; unit tests live next to the code,
   integration tests in `src/tests/`.
+
+## Shared git hooks
+
+The repository carries a hook standard in `git-hooks/` that is meant to be
+pointed at once per machine and reused by every project:
+
+```sh
+sh git-hooks/install.sh
+```
+
+That installs the standard under `~/.config/git/hooks` and sets
+`core.hooksPath` to it. Every hook is a wrapper around
+`git-hooks/lib/dispatch.sh`, which runs, in order:
+
+1. the clone's legacy hook in `.git/hooks/`;
+2. the project's committed hooks in `.githooks/` (configurable with
+   `hooks.projectDir`);
+3. the defaults in `git-hooks/checks/<hook>.d/`.
+
+Nothing is overwritten: a project keeps its own hooks and the standard adds
+its checks on top. A failing step fails the hook, and every step still runs so
+one commit reports every problem.
+
+Only one rule ships today — `checks/commit-msg.d/10-no-ai-coauthor`:
+**never add an AI-assistant co-author trailer**. Commits are authored only
+under the maintainer's own e-mail. The same script scans history when CI asks:
+
+```sh
+sh git-hooks/checks/commit-msg.d/10-no-ai-coauthor --scan origin/develop..HEAD
+```
+
+The `commits` CI job runs exactly that on the commits a merge request
+introduces.
+
+### Cleaning trailers from history
+
+```sh
+git bundle create /tmp/pre-rewrite.bundle --all      # back up first
+git filter-branch -f --msg-filter git-hooks/strip-coauthor.sh \
+    --tag-name-filter cat -- --all
+```
+
+`master`, `develop` and release branches are protected on the server, so the
+rewrite has to be pushed by someone allowed to force-push them.
 
 ## Reporting bugs and requesting features
 

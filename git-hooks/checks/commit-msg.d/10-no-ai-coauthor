@@ -1,0 +1,76 @@
+#!/bin/sh
+#
+# Refuse any AI-assistant co-author trailer.
+#
+#   git config --global core.hooksPath ~/.config/git/hooks
+#
+# Commits are authored only under the user's own identity. A trailer naming a
+# coding agent (CommandCode and friends) is rejected here, before it can reach
+# history. Remove the line and commit again.
+
+#
+# It doubles as the history scan used by CI:
+#
+#   git-hooks/checks/commit-msg.d/10-no-ai-coauthor --scan origin/develop..HEAD
+#   git-hooks/checks/commit-msg.d/10-no-ai-coauthor --scan --all
+#
+# The scan checks the trailer and, separately, whether a commit was made by a
+# CommandCode agent e-mail. The e-mail is what marks an agent: the
+# maintainer's own name may legitimately contain "Commandcode".
+
+set -u
+
+scan() {
+    status=0
+
+    echo "== commits with an AI-assistant co-author trailer =="
+    hits=$(git log "$@" --format='%H %s' -i --grep='co-authored-by:.*command[ -]\?code' || true)
+    if [ -n "$hits" ]; then
+        echo "$hits"
+        status=1
+    else
+        echo "none"
+    fi
+
+    echo
+    echo "== commits committed by a CommandCode agent e-mail =="
+    hits=$(git log "$@" --format='%H %cn <%ce> %s' \
+        | grep -iE '<[^>]*@[^>]*command-?code[^>]*>' || true)
+    if [ -n "$hits" ]; then
+        echo "$hits"
+        status=1
+    else
+        echo "none"
+    fi
+
+    if [ "$status" -ne 0 ]; then
+        echo >&2
+        echo "FAILED: history carries a CommandCode author." >&2
+        echo "Strip the trailers with: git filter-branch -f --msg-filter <this repo>/git-hooks/strip-coauthor.sh --tag-name-filter cat -- --all" >&2
+        exit 1
+    fi
+
+    echo
+    echo "OK: no CommandCode author in the scanned commits"
+}
+
+if [ "${1:-}" = "--scan" ]; then
+    shift
+    if [ "$#" -eq 0 ]; then
+        set -- HEAD
+    elif [ "$#" -eq 1 ] && [ "$1" = "--all" ]; then
+        set -- --branches --tags
+    fi
+    scan "$@"
+    exit 0
+fi
+
+msg_file=${1:-}
+[ -n "$msg_file" ] && [ -f "$msg_file" ] || exit 0
+
+if grep -iqE '^[[:space:]]*co-authored-by:[[:space:]]*.*(command[- ]?code)' "$msg_file"; then
+    echo "commit-msg: refusing a CommandCode co-author trailer" >&2
+    echo "commit-msg: commits must be authored only under your own e-mail." >&2
+    echo "commit-msg: remove the 'Co-authored-by: CommandCodeBot' line." >&2
+    exit 1
+fi
