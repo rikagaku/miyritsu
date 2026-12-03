@@ -161,10 +161,8 @@ Common types: `feat`, `fix`, `refactor`, `docs`, `build`, `chore`, `test`, `ci`.
 - Write the summary in the imperative mood ("add", not "added").
 - **Never add an AI-assistant co-author trailer.** No `Co-authored-by:
   CommandCodeBot`, or any other agent identity: commits are authored only
-  under the maintainer's own e-mail. This is enforced twice — a `commit-msg`
-  hook (`scripts/hooks/commit-msg`) rejects the commit locally, and the
-  `commits` CI job (`scripts/hooks/scan-coauthor.sh`) fails the pipeline if
-  one ever reaches history.
+  under the maintainer's own e-mail. See [Shared git hooks](#shared-git-hooks)
+  for the local hook and the CI check that enforce it.
 - Put the affected area in the scope when it helps: `feat(rust): ...`,
   `ci: ...`, `docs: ...`.
 - Reference the issue in the body.
@@ -182,36 +180,49 @@ Common types: `feat`, `fix`, `refactor`, `docs`, `build`, `chore`, `test`, `ci`.
 - Add tests for behavior you introduce; unit tests live next to the code,
   integration tests in `src/tests/`.
 
-## Commit identity guard
+## Shared git hooks
 
-Any project may reuse these scripts as-is (`scripts/hooks/`):
+The repository carries a hook standard in `git-hooks/` that is meant to be
+pointed at once per machine and reused by every project:
 
-| Script | Purpose |
-| --- | --- |
-| `commit-msg` | Git hook: rejects a commit whose message names a CommandCode co-author |
-| `scan-coauthor.sh` | Fails if history carries a CommandCode trailer or an agent e-mail; also meant for CI |
-| `strip-coauthor.sh` | `git filter-branch --msg-filter` that removes existing trailers |
-
-Enable it in a clone with:
-
-```bash
-sh scripts/hooks/install.sh        # copies commit-msg into .git/hooks
-sh scripts/hooks/scan-coauthor.sh  # verify the whole history
+```sh
+sh git-hooks/install.sh
 ```
 
-The e-mail marks an agent, not the display name: a maintainer's own name may
-legitimately contain "Commandcode", while an agent commits as
-`<noreply@commandcode.ai>`. To clean a history that already has trailers:
+That installs the standard under `~/.config/git/hooks` and sets
+`core.hooksPath` to it. Every hook is a wrapper around
+`git-hooks/lib/dispatch.sh`, which runs, in order:
 
-```bash
-git bundle create /tmp/pre-rewrite.bundle --all   # back up first
-git filter-branch -f --msg-filter scripts/hooks/strip-coauthor.sh \
+1. the clone's legacy hook in `.git/hooks/`;
+2. the project's committed hooks in `.githooks/` (configurable with
+   `hooks.projectDir`);
+3. the defaults in `git-hooks/checks/<hook>.d/`.
+
+Nothing is overwritten: a project keeps its own hooks and the standard adds
+its checks on top. A failing step fails the hook, and every step still runs so
+one commit reports every problem.
+
+Only one rule ships today — `checks/commit-msg.d/10-no-ai-coauthor`:
+**never add an AI-assistant co-author trailer**. Commits are authored only
+under the maintainer's own e-mail. The same script scans history when CI asks:
+
+```sh
+sh git-hooks/checks/commit-msg.d/10-no-ai-coauthor --scan origin/develop..HEAD
+```
+
+The `commits` CI job runs exactly that on the commits a merge request
+introduces.
+
+### Cleaning trailers from history
+
+```sh
+git bundle create /tmp/pre-rewrite.bundle --all      # back up first
+git filter-branch -f --msg-filter git-hooks/strip-coauthor.sh \
     --tag-name-filter cat -- --all
-git push --force origin <branches>
 ```
 
-Note that `master`, `develop` and release branches are protected on the
-server, so the rewrite must be run by someone allowed to force-push them.
+`master`, `develop` and release branches are protected on the server, so the
+rewrite has to be pushed by someone allowed to force-push them.
 
 ## Reporting bugs and requesting features
 

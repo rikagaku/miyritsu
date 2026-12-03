@@ -1,0 +1,4 @@
+#!/bin/sh
+# Shared hook wrapper: see lib/dispatch.sh for the resolution order.
+shared=$(cd "$(dirname "$0")" && pwd)
+GIT_HOOK_NAME=$(basename "$0") exec "$shared/lib/dispatch.sh" "$@"

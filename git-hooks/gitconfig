@@ -1,0 +1,12 @@
+# Shared git hook standard.
+#
+# Sourced from ~/.gitconfig with:
+#   [include]
+#       path = ~/.config/git/hooks/gitconfig
+#
+# Every repository picks the standard up; a project keeps its own hooks in
+# .githooks/ and the standard runs them before its own checks.
+[core]
+	hooksPath = ~/.config/git/hooks
+[hooks]
+	projectDir = .githooks
