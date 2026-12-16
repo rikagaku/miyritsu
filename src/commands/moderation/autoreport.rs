@@ -1,5 +1,6 @@
 use poise::serenity_prelude as serenity;
 use serenity::all::{ChannelId, GuildId};
+use std::collections::HashMap;
 
 use crate::{
     db::domain::PresetKind,
@@ -24,7 +25,10 @@ async fn handler(ctx: Context<'_>) -> Result<PresetHandler, BotErr> {
     ))
 }
 
-fn describe(presets: &[crate::db::domain::AutoReportPreset]) -> serenity::CreateEmbed {
+fn describe(
+    presets: &[crate::db::domain::AutoReportPreset],
+    reported_counts: &HashMap<String, u64>,
+) -> serenity::CreateEmbed {
     if presets.is_empty() {
         return serenity::CreateEmbed::new()
             .title("Autoreport presets")
@@ -39,7 +43,7 @@ fn describe(presets: &[crate::db::domain::AutoReportPreset]) -> serenity::Create
             chat = preset.chat_id,
             log = preset.log_chat_id,
             emoji = preset.emoji,
-            reported = preset.already_reported.len()
+            reported = reported_counts.get(&preset.name).copied().unwrap_or(0)
         ));
     }
 
@@ -156,9 +160,19 @@ pub async fn list(
 ) -> Result<(), BotErr> {
     matchs::ephemeral(&ctx, ephemeral).await?;
     let handler = handler(ctx).await?;
+    let error_msg = t!("use.command.only_server").to_string();
+    let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
 
     let presets = handler.list().await?;
-    ctx.send(poise::CreateReply::default().embed(describe(&presets)))
+    let counts: HashMap<String, u64> = ctx
+        .data()
+        .repositories
+        .presets
+        .report_counts(&guild_id.get().to_string())
+        .await?
+        .into_iter()
+        .collect();
+    ctx.send(poise::CreateReply::default().embed(describe(&presets, &counts)))
         .await?;
     Ok(())
 }
@@ -278,38 +292,45 @@ pub async fn report(
             )
         })?;
 
-    if preset
-        .already_reported
-        .iter()
-        .any(|id| id == &reference.message_id)
-    {
-        ctx.say(t!("reply.autoreport.already_reported", name = preset.name))
+    // The claim decides "already reported" atomically (#87).
+    let reported_now =
+        record_and_send(ctx, &preset, &reference.message_id, message_id, channel_id).await?;
+
+    if reported_now {
+        ctx.say(t!("reply.autoreport.reported", name = preset.name))
             .await?;
-        return Ok(());
     }
-
-    record_and_send(ctx, &preset, &reference.message_id, message_id, channel_id).await?;
-
-    ctx.say(t!("reply.autoreport.reported", name = preset.name))
-        .await?;
     Ok(())
 }
 
 /// Mark the message as reported and post the report.
+///
+/// Returns `true` when this call reported the message; `false` when it was
+/// already reported (and the "already reported" reply was sent). The mark
+/// is the atomic claim (#87): the first caller reports, later ones are
+/// no-ops. A failed report delivery frees the message again so it can be
+/// reported later.
 async fn record_and_send(
     ctx: Context<'_>,
     preset: &crate::db::domain::AutoReportPreset,
     message_id_raw: &str,
     message_id: serenity::all::MessageId,
     channel_id: serenity::all::ChannelId,
-) -> Result<(), BotErr> {
-    ctx.data()
+) -> Result<bool, BotErr> {
+    let claimed = ctx
+        .data()
         .repositories
         .presets
         .mark_reported(&preset.guild_id, &preset.name, message_id_raw)
         .await?;
 
-    crate::handlers::report::handle_reaction(
+    if !claimed {
+        ctx.say(t!("reply.autoreport.already_reported", name = preset.name))
+            .await?;
+        return Ok(false);
+    }
+
+    let result = crate::handlers::report::handle_reaction(
         ctx.serenity_context().http.clone(),
         ctx.data(),
         preset,
@@ -319,7 +340,16 @@ async fn record_and_send(
     )
     .await;
 
-    Ok(())
+    if result.is_err() {
+        let _ = ctx
+            .data()
+            .repositories
+            .presets
+            .unmark_reported(&preset.guild_id, &preset.name, message_id_raw)
+            .await;
+    }
+
+    result.map(|_| true)
 }
 
 /// The user-facing error for an unusable message reference.
@@ -348,6 +378,7 @@ mod tests {
     use super::{describe, parse_message_ref, resolve_channel, MessageRef};
     use crate::db::domain::PresetKind;
     use serenity::all::ChannelId;
+    use std::collections::HashMap;
 
     fn preset(name: &str) -> crate::db::domain::AutoReportPreset {
         crate::db::domain::AutoReportPreset {
@@ -361,24 +392,32 @@ mod tests {
             emoji_id: None,
             custom_emoji: false,
             react_new_messages: true,
-            already_reported: vec!["m1".into()],
         }
     }
 
     #[test]
     fn describe_reports_when_there_are_no_presets() {
-        let json = serde_json::to_value(describe(&[])).unwrap();
+        let json = serde_json::to_value(describe(&[], &HashMap::new())).unwrap();
         assert_eq!(json["description"], "No presets configured.");
     }
 
     #[test]
     fn describe_lists_each_preset_with_its_report_count() {
-        let json = serde_json::to_value(describe(&[preset("main")])).unwrap();
+        let mut counts = HashMap::new();
+        counts.insert("main".to_string(), 3u64);
+        let json = serde_json::to_value(describe(&[preset("main")], &counts)).unwrap();
         let description = json["description"].as_str().unwrap();
         assert!(description.contains("main"));
         assert!(description.contains("<#100>"));
         assert!(description.contains("<#200>"));
-        assert!(description.contains("Reported"));
+        assert!(description.contains("3"));
+    }
+
+    #[test]
+    fn describe_assumes_zero_reports_when_a_preset_has_none() {
+        let json = serde_json::to_value(describe(&[preset("main")], &HashMap::new())).unwrap();
+        let description = json["description"].as_str().unwrap();
+        assert!(description.contains("0"), "{description}");
     }
 
     #[test]

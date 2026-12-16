@@ -58,6 +58,17 @@ CREATE TABLE IF NOT EXISTS case_messages (
     FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
 );
 
+-- Reported-message tracking (#87): one row per reported message, keyed by
+-- (guild, preset name). Atomic claims come from INSERT OR IGNORE and the
+-- list never rides on the preset row, so loading presets stays O(1).
+CREATE TABLE IF NOT EXISTS reported_messages (
+    guild_id    TEXT NOT NULL,
+    preset_name TEXT NOT NULL,
+    message_id  TEXT NOT NULL,
+    PRIMARY KEY (guild_id, preset_name, message_id),
+    FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS auto_report_presets (
     id                 TEXT PRIMARY KEY,
     guild_id           TEXT NOT NULL,
@@ -69,7 +80,6 @@ CREATE TABLE IF NOT EXISTS auto_report_presets (
     emoji_id           TEXT,
     custom_emoji       INTEGER NOT NULL DEFAULT 0,
     react_new_messages INTEGER NOT NULL DEFAULT 1,
-    already_reported   TEXT NOT NULL DEFAULT '[]', -- JSON array of message ids
     UNIQUE (guild_id, name), -- preset names are unique per guild, not globally
     FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
 );

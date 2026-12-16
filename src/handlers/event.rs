@@ -84,17 +84,9 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
         "reaction matched an autoreport preset"
     );
 
-    // Already reported messages are ignored to avoid duplicate cases.
-    if matched
-        .already_reported
-        .iter()
-        .any(|id| *id == event.message_id.get().to_string())
-    {
-        return;
-    }
-
-    // Record the report so the same message is not reported twice.
-    if let Err(err) = data
+    // The mark is the atomic claim (#87): the first writer reports, later
+    // ones are no-ops. No pre-check to race with.
+    let claimed = match data
         .repositories
         .presets
         .mark_reported(
@@ -104,10 +96,20 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
         )
         .await
     {
-        report(ctx, data, err).await;
+        Ok(claimed) => claimed,
+        Err(err) => {
+            report(ctx, data, err).await;
+            return;
+        }
+    };
+
+    if !claimed {
+        return;
     }
 
-    crate::handlers::report::handle_reaction(
+    // A failed report must not pin the message as reported forever: free
+    // it so it can be reported again (#87).
+    if let Err(err) = crate::handlers::report::handle_reaction(
         ctx.http.clone(),
         data,
         &matched,
@@ -115,7 +117,22 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
         event.message_id,
         event.channel_id,
     )
-    .await;
+    .await
+    {
+        if let Err(unmark_err) = data
+            .repositories
+            .presets
+            .unmark_reported(
+                &matched.guild_id,
+                &matched.name,
+                &event.message_id.get().to_string(),
+            )
+            .await
+        {
+            report(ctx, data, unmark_err).await;
+        }
+        report(ctx, data, err).await;
+    }
 }
 
 /// Load the guild's presets, logging (and returning `None`) on failure.
@@ -288,7 +305,6 @@ mod tests {
             emoji_id: None,
             custom_emoji: false,
             react_new_messages: true,
-            already_reported: vec![],
         }
     }
 

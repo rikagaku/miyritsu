@@ -139,7 +139,6 @@ pub struct AutoReportPreset {
     pub emoji_id: Option<String>,
     pub custom_emoji: bool,
     pub react_new_messages: bool,
-    pub already_reported: Vec<String>,
 }
 
 /// Lifecycle of a forum thread the bot tracks.

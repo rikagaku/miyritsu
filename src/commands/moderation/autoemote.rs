@@ -192,7 +192,6 @@ mod tests {
             emoji_id: None,
             custom_emoji: false,
             react_new_messages: true,
-            already_reported: vec![],
         }
     }
 
