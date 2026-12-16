@@ -59,6 +59,9 @@ pub async fn warn(
     let error_msg = t!("use.command.only_server").to_string();
     let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
 
+    // Refuse self, the bot and members at or above the hierarchy (#90).
+    crate::handlers::target::validate_moderation_target(ctx, guild_id, &user).await?;
+
     let case = action(ctx, guild_id, &user, reason).await?;
 
     ctx.say(t!("reply.punishment.success", case = case, action = "warn"))

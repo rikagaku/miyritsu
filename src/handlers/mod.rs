@@ -11,5 +11,6 @@ pub mod preset;
 pub mod punishment;
 pub mod report;
 pub mod request;
+pub mod target;
 pub mod thread;
 pub mod topcase;

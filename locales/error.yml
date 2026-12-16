@@ -158,6 +158,19 @@ reply.unsend.done:
 reply.unsend.invalid_id:
     en: "Invalid message id; send the numeric id only."
     pt-BR: "Id de mensagem inválido; envie apenas o id numérico."
+
+reply.moderation.self_target:
+    en: "You cannot moderate yourself."
+    pt-BR: "Você não pode se moderar."
+reply.moderation.bot_target:
+    en: "I cannot be moderated."
+    pt-BR: "Eu não posso ser moderado."
+reply.moderation.above_invoker:
+    en: "That member has an equal or higher role than yours."
+    pt-BR: "Esse membro tem cargo igual ou superior ao seu."
+reply.moderation.above_bot:
+    en: "That member is above me; I cannot act on them."
+    pt-BR: "Esse membro está acima de mim; não posso agir sobre ele."
 reply.unsend.not_found:
     en: "No bot message with that id in this channel."
     pt-BR: "Nenhuma mensagem do bot com esse id neste canal."
