@@ -1,21 +1,20 @@
 #!/bin/bash
 set -euo pipefail
 
-# Deploy the bot to Discloud using discloud-cli.
+# Deploy the executable-only bundle to Discloud using discloud-cli.
 #
 #   ./scripts/discloud-deploy              # discloud app up
 #   ./scripts/discloud-deploy commit <ID>  # discloud app commit <ID>
+#
+# The package script builds the binary and stages only:
+#   discloud.config, Dockerfile, miyritsu, permissions.json
+# Uploads run from target/discloud/package, never from the repository root, so
+# source code is not sent.
 #
 # If discloud is not on PATH, the Nix flake dev shell is used when available.
 # Login once with `discloud login` (or `nix develop -c discloud login`).
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
-
-if [ ! -f discloud.config ]; then
-    echo "discloud.config is missing at the repository root" >&2
-    exit 1
-fi
 
 if [ "${1:-}" = "commit" ]; then
     shift
@@ -27,6 +26,16 @@ if [ "${1:-}" = "commit" ]; then
 else
     ACTION=(app up "$@")
 fi
+
+"$ROOT/scripts/discloud-package"
+
+STAGE="$ROOT/target/discloud/package"
+if [ ! -d "$STAGE" ]; then
+    echo "staging directory not found: $STAGE" >&2
+    exit 1
+fi
+
+cd "$STAGE"
 
 if command -v discloud >/dev/null 2>&1; then
     exec discloud "${ACTION[@]}"

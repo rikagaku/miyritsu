@@ -54,21 +54,34 @@ runtime), runs as a non-root user, and keeps SQLite on a named volume
 
 ## ☁️ Discloud
 
-`discloud.config` and `.discloudignore` hold the Discloud bot configuration.
-Environment variables (`TOKEN`, `CLIENT_ID`, `DATABASE_URL`, ...) must be set in
-the Discloud dashboard; `.env` is never uploaded.
+Only the executable is delivered: the Discloud bundle contains
+`discloud.config`, a minimal `Dockerfile` (from `docker/Dockerfile.discloud`),
+the prebuilt `miyritsu` binary and `permissions.json`. No source code, `Cargo.*`
+or `locales/` are uploaded. Discloud uses its Dockerfile flow (`MAIN=Dockerfile`)
+to run the prebuilt binary; data persists in `/home/discloud`
+(`DATABASE_URL` defaults to `sqlite:///home/discloud/miyritsu.db`). Set
+`TOKEN`, `CLIENT_ID`, and optional variables in the dashboard; `.env` is never
+uploaded.
 
 ```bash
-# Build the flat .zip required by Discloud (default: target/discloud/miyritsu.zip)
+# Build the binary and the flat .zip (default: target/discloud/miyritsu.zip)
 ./scripts/discloud-package
 
-# Upload with discloud-cli (uses the Nix flake when discloud is not on PATH)
+# Use an already built x86_64 Linux executable
+./scripts/discloud-package --binary target/release/miyritsu
+
+# Build, stage and upload only the executable bundle via discloud-cli
 ./scripts/discloud-deploy
 ./scripts/discloud-deploy commit <APP_ID>   # update an existing app
 
 # Login once with the API token
 discloud login
 ```
+
+The package script builds the release binary with Docker using the existing
+`Dockerfile` builder stage (`--binary`/`DISCLOUD_BINARY` skips the build). It
+never uploads from the repository root; the staging directory is
+`target/discloud/package`.
 
 The Nix flake provides `discloud-cli` (Node.js >= 22) and a dev shell:
 
@@ -77,7 +90,7 @@ nix develop                         # discloud + python3
 nix run .#discloud-cli -- --version
 ```
 
-Without Nix, install it with `npm install -g discloud-cli`.
+Without Nix for the CLI, install it with `npm install -g discloud-cli`.
 
 ## 🐛 Debugging
 The dev image ships `gdb` and `lldb`. To attach a debugger:

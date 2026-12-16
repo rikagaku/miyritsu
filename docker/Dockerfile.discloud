@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1
+
+# Discloud runtime image: receives ONLY the prebuilt miyritsu executable (and
+# the runtime permissions file). The source code is never copied here.
+# Requires MAIN=Dockerfile in discloud.config.
+#
+# Discloud rules: UID 1000 owns /app and /home/discloud; data persists only in
+# the /home/discloud volume; the process starts from CMD.
+
+FROM debian:bookworm-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && (getent passwd 1000 >/dev/null || useradd -u 1000 -m appuser) \
+    && mkdir -p /app /home/discloud \
+    && chown -R 1000:1000 /app /home/discloud
+
+WORKDIR /app
+
+COPY --chown=1000:1000 miyritsu /app/miyritsu
+COPY --chown=1000:1000 permissions.json /app/permissions.json
+
+USER 1000
+
+ENV DATABASE_URL="sqlite:///home/discloud/miyritsu.db" \
+    PERMISSIONS_FILE="/app/permissions.json" \
+    RUST_LOG="info"
+
+CMD ["/app/miyritsu"]

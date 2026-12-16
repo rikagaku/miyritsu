@@ -1,9 +1,15 @@
-# https://docs.discloud.com/configurations/.discloudignore
-# Entries are relative to the repository root. The upload must contain the
-# project files directly at the zip root, without a wrapping folder.
-# Never upload local secrets or runtime data.
+# Safety guard for a manual `discloud app up` from the repository root:
+# source code must never be uploaded. Use ./scripts/discloud-package or
+# ./scripts/discloud-deploy, which upload the executable-only bundle from
+# target/discloud/package (discloud.config + Dockerfile + miyritsu +
+# permissions.json).
 
-# Git, hooks, CI and editors
+src
+Cargo.toml
+Cargo.lock
+locales
+config
+
 .git
 .github
 .gitignore
@@ -16,39 +22,30 @@ checks
 .DS_Store
 .zsh_history
 
-# Local environment and runtime data
 .env
 .env.example
 .dev
 logs
 dist
+target
 miyritsu.db
 miyritsu.db-shm
 miyritsu.db-wal
 miyritsu.zip
 
-# Rust build output and lockfile (Discloud guidance for Rust)
-target
-Cargo.lock
-
-# Local containers and deployment tooling
-.dockerignore
-Dockerfile
-docker
-docker-compose.yml
 scripts
+docker
+Dockerfile
+docker-compose.yml
+.dockerignore
 flake.nix
 flake.lock
 nix
 .mido.toml
 
-# Repository docs/metadata not needed at runtime
 CHANGELOG.md
 CODE_OF_CONDUCT.md
 CONTRIBUTING.md
 LICENSE
 README.md
 SECURITY.md
-
-# Legacy configuration from the previous bot, not read by the Rust binary
-config

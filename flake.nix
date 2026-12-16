@@ -1,5 +1,5 @@
 {
-  description = "Miyritsu tooling: discloud-cli (npm) for uploading the bot to Discloud";
+  description = "Miyritsu Discloud tooling: discloud-cli (npm) for uploading the bot to Discloud";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

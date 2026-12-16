@@ -1,128 +1,223 @@
 #!/usr/bin/env python3
-"""Build the flat .zip Discloud requires for upload.
+"""Build an executable-only Discloud bundle and its flat .zip.
 
-The archive contains the project files directly at its root (discloud.config,
-Cargo.toml, src/, locales/, permissions.json, ...). Entries listed in
-.discloudignore are skipped, and secrets such as .env are never packaged.
+Source code is never included. The archive contains at its root:
+    discloud.config
+    Dockerfile       (docker/Dockerfile.discloud, Discloud runtime image)
+    miyritsu         (prebuilt x86_64 Linux executable)
+    permissions.json (runtime configuration)
+
+The binary is built locally by default with Docker using the existing
+./Dockerfile builder stage (Debian-compatible binary). A prebuilt binary can
+be supplied with --binary PATH or DISCLOUD_BINARY=PATH.
 
 Usage:
-    ./scripts/discloud-package [output.zip]
+    ./scripts/discloud-package [--binary PATH] [output.zip]
 
 Default output: target/discloud/miyritsu.zip
+The staging directory is target/discloud/package (used by discloud-deploy).
 """
 
 from __future__ import annotations
 
-import fnmatch
+import argparse
+import os
+import shutil
+import struct
+import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-IGNORE_FILE = ROOT / ".discloudignore"
 DEFAULT_OUT = ROOT / "target" / "discloud" / "miyritsu.zip"
+STAGE_DIR = ROOT / "target" / "discloud" / "package"
 
-REQUIRED_FILES = (
+BUNDLE_FILES = (
     "discloud.config",
-    "Cargo.toml",
-    "src/main.rs",
-    "locales/command.yml",
+    "Dockerfile",
+    "miyritsu",
     "permissions.json",
 )
-FORBIDDEN_FILES = (".env",)
+
+FORBIDDEN_PREFIXES = (
+    "src/",
+    "locales/",
+    "Cargo.toml",
+    "Cargo.lock",
+    ".env",
+    "scripts/",
+    "docker/",
+    "flake.nix",
+)
 
 
-def load_ignore_patterns() -> list[str]:
-    if not IGNORE_FILE.is_file():
-        return []
-    patterns = []
-    for raw_line in IGNORE_FILE.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#"):
+def fail(message: str) -> None:
+    print(f"error: {message}", file=sys.stderr)
+
+
+def run_command(command: list[str], cwd: Path = ROOT, capture: bool = False) -> str:
+    print("+", " ".join(command), file=sys.stderr)
+    if capture:
+        result = subprocess.run(command, cwd=cwd, check=True, text=True, capture_output=True)
+        return result.stdout.strip()
+    subprocess.run(command, cwd=cwd, check=True)
+    return ""
+
+
+def check_elf_x86_64(path: Path) -> None:
+    data = path.read_bytes()[:4096]
+    if len(data) < 64 or data[:4] != b"\x7fELF":
+        raise ValueError(f"{path} is not an ELF executable")
+    if data[4] != 2 or data[5] != 1:
+        raise ValueError(f"{path} must be a 64-bit little-endian ELF executable")
+    (machine,) = struct.unpack("<H", data[18:20])
+    if machine != 62:
+        raise ValueError(f"{path} is not an x86_64 executable (e_machine={machine})")
+
+    (phoff,) = struct.unpack("<Q", data[32:40])
+    (phentsize,) = struct.unpack("<H", data[54:56])
+    (phnum,) = struct.unpack("<H", data[56:58])
+    header_size = 64
+    for index in range(phnum):
+        start = header_size + index * phentsize
+        entry = data[start:start + phentsize]
+        if len(entry) < 56:
             continue
-        patterns.append(line.lstrip("/").rstrip("/"))
-    return patterns
+        (p_type,) = struct.unpack("<I", entry[0:4])
+        if p_type == 3:  # PT_INTERP
+            (p_offset,) = struct.unpack("<Q", entry[8:16])
+            (p_filesz,) = struct.unpack("<Q", entry[32:40])
+            interp_bytes = path.read_bytes()[p_offset:p_offset + p_filesz].rstrip(b"\x00")
+            interp = interp_bytes.decode("utf-8", "replace")
+            if interp.startswith("/nix/store/"):
+                raise ValueError(
+                    f"{path} links against a NixOS glibc ({interp}); "
+                    "build a static or Debian-compatible binary instead"
+                )
+            return
 
 
-def is_ignored(rel_path: str, patterns: list[str]) -> bool:
-    parts = rel_path.split("/")
-    for pattern in patterns:
-        if "/" in pattern:
-            if fnmatch.fnmatch(rel_path, pattern):
-                return True
-            if rel_path.startswith(pattern + "/"):
-                return True
-            continue
-        for part in parts:
-            if fnmatch.fnmatch(part, pattern):
-                return True
-    return False
+def build_with_docker(work_dir: Path) -> Path:
+    image = "miyritsu-discloud-builder:local"
+    run_command(
+        [
+            "docker", "build",
+            "--target", "builder",
+            "-t", image,
+            "-f", str(ROOT / "Dockerfile"),
+            str(ROOT),
+        ],
+    )
+    container = run_command(["docker", "create", image], capture=True).splitlines()[-1]
+    try:
+        destination = work_dir / "miyritsu"
+        run_command(["docker", "cp", f"{container}:/app/target/release/miyritsu", str(destination)])
+        destination.chmod(0o755)
+        return destination
+    finally:
+        subprocess.run(["docker", "rm", "-f", container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def collect_files(patterns: list[str], out_file: Path) -> list[Path]:
-    out_resolved = out_file.resolve()
-    files = []
-    for path in sorted(ROOT.rglob("*")):
-        if path.is_dir():
-            continue
-        rel = path.relative_to(ROOT).as_posix()
-        if path.resolve() == out_resolved:
-            continue
-        if is_ignored(rel, patterns):
-            continue
-        files.append(path)
-    return files
+def obtain_binary(binary_arg: str | None, work_dir: Path) -> Path:
+    requested = binary_arg or os.environ.get("DISCLOUD_BINARY")
+    if requested:
+        source = Path(requested).expanduser()
+        if not source.is_absolute():
+            source = (Path.cwd() / source).resolve()
+        if not source.is_file():
+            raise FileNotFoundError(f"binary not found: {source}")
+        destination = work_dir / "miyritsu"
+        shutil.copy2(source, destination)
+        destination.chmod(0o755)
+        return destination
+
+    if shutil.which("docker"):
+        try:
+            return build_with_docker(work_dir)
+        except (subprocess.CalledProcessError, RuntimeError, IndexError) as error:
+            raise RuntimeError(f"Docker build failed: {error}")
+
+    raise RuntimeError(
+        "no builder available: install Docker, "
+        "or pass --binary PATH / DISCLOUD_BINARY=PATH"
+    )
 
 
-def main() -> int:
-    if len(sys.argv) > 2:
-        print(f"usage: {sys.argv[0]} [output.zip]", file=sys.stderr)
-        return 2
-
-    out_file = Path(sys.argv[1]).expanduser() if len(sys.argv) == 2 else DEFAULT_OUT
-    if not out_file.is_absolute():
-        out_file = Path.cwd() / out_file
-    out_file = out_file.resolve()
-
-    missing = [name for name in REQUIRED_FILES if not (ROOT / name).is_file()]
+def prepare_stage(binary: Path) -> Path:
+    required = {
+        "discloud.config": ROOT / "discloud.config",
+        "Dockerfile": ROOT / "docker" / "Dockerfile.discloud",
+        "permissions.json": ROOT / "permissions.json",
+    }
+    missing = [name for name, path in required.items() if not path.is_file()]
     if missing:
-        print(
-            "missing required file(s): " + ", ".join(missing),
-            file=sys.stderr,
+        raise FileNotFoundError("missing required file(s): " + ", ".join(missing))
+
+    config = required["discloud.config"].read_text(encoding="utf-8")
+    if "MAIN=Dockerfile" not in config.splitlines():
+        raise ValueError("discloud.config must contain MAIN=Dockerfile")
+
+    if STAGE_DIR.exists():
+        shutil.rmtree(STAGE_DIR)
+    STAGE_DIR.mkdir(parents=True)
+
+    check_elf_x86_64(binary)
+
+    shutil.copy2(required["discloud.config"], STAGE_DIR / "discloud.config")
+    shutil.copy2(required["Dockerfile"], STAGE_DIR / "Dockerfile")
+    shutil.copy2(required["permissions.json"], STAGE_DIR / "permissions.json")
+    shutil.copy2(binary, STAGE_DIR / "miyritsu")
+    (STAGE_DIR / "miyritsu").chmod(0o755)
+    for name in ("discloud.config", "Dockerfile", "permissions.json"):
+        (STAGE_DIR / name).chmod(0o644)
+    return STAGE_DIR
+
+
+def write_zip(stage: Path, out_file: Path) -> None:
+    entries = sorted(p for p in stage.iterdir() if p.is_file())
+    names = [p.name for p in entries]
+    if sorted(names) != sorted(BUNDLE_FILES):
+        raise RuntimeError(
+            f"unexpected bundle contents: {names}; expected {list(BUNDLE_FILES)}"
         )
-        return 1
-
-    patterns = load_ignore_patterns()
-    files = collect_files(patterns, out_file)
-    entries = {path.relative_to(ROOT).as_posix() for path in files}
-
-    leaked = [name for name in FORBIDDEN_FILES if name in entries]
-    if leaked:
-        print(
-            "refusing to package forbidden file(s): " + ", ".join(leaked)
-            + " (check .discloudignore)",
-            file=sys.stderr,
-        )
-        return 1
-
-    for name in REQUIRED_FILES:
-        if name not in entries:
-            print(
-                f"required file {name} is excluded by .discloudignore",
-                file=sys.stderr,
-            )
-            return 1
+    for name in names:
+        if name.startswith(FORBIDDEN_PREFIXES):
+            raise RuntimeError(f"refusing to package source/forbidden entry: {name}")
 
     out_file.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out_file, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for path in files:
-            arcname = path.relative_to(ROOT).as_posix()
-            archive.write(path, arcname)
+        for path in entries:
+            archive.write(path, path.name)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("output", nargs="?", default=None, help="output .zip path")
+    parser.add_argument("--binary", default=None, help="use an existing x86_64 Linux executable")
+    args = parser.parse_args()
+
+    out_file = Path(args.output).expanduser() if args.output else DEFAULT_OUT
+    if not out_file.is_absolute():
+        out_file = (Path.cwd() / out_file).resolve()
+
+    work_dir = Path(tempfile.mkdtemp(prefix="miyritsu-discloud-"))
+    try:
+        binary = obtain_binary(args.binary, work_dir)
+        stage = prepare_stage(binary)
+        write_zip(stage, out_file)
+    except (OSError, ValueError, RuntimeError, FileNotFoundError, subprocess.CalledProcessError) as error:
+        fail(str(error))
+        return 1
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
 
     size_kib = out_file.stat().st_size / 1024
-    print(f"Discloud zip created: {out_file}")
-    print(f"{len(files)} files, {size_kib:.1f} KiB")
-    print("Entries are at the zip root (no wrapping folder).")
+    print(f"Discloud executable bundle created: {out_file}")
+    print(f"Staging directory: {stage}")
+    print(f"Files at zip root: {', '.join(BUNDLE_FILES)} ({size_kib:.1f} KiB)")
+    print("No source code included.")
     return 0
 
 
