@@ -33,6 +33,9 @@ pub async fn prevent(
 
     let reason = reason_or_fallback(reason, &t!("reply.prevent.default_reason"));
 
+    // Refuse self, the bot and members at or above the hierarchy (#90).
+    crate::handlers::target::validate_moderation_target(ctx, guild_id, &user).await?;
+
     let case = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone())
         .add(
             user.id,
