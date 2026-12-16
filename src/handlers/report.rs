@@ -260,6 +260,9 @@ pub async fn handle_report(
 }
 
 /// Convenience used by the event router.
+///
+/// Logs the failure and still returns it, so the caller can compensate
+/// (free the reported message, #87).
 pub async fn handle_reaction(
     http: Arc<serenity::Http>,
     data: &BotData,
@@ -267,7 +270,7 @@ pub async fn handle_reaction(
     reporter: UserId,
     message_id: MessageId,
     channel_id: ChannelId,
-) {
+) -> Result<(), BotErr> {
     if let Some(guild_id) = guild_id_from(&preset.guild_id) {
         if let Ok(message) = channel_id.message(http.as_ref(), message_id).await {
             crate::handlers::event_log::emit(
@@ -286,7 +289,10 @@ pub async fn handle_reaction(
 
     if let Err(err) = handle_report(http.as_ref(), preset, reporter, message_id, channel_id).await {
         crate::handlers::log::report(Some(http.as_ref()), None, &err).await;
+        return Err(err);
     }
+
+    Ok(())
 }
 
 /// Parse a stored guild id into a `GuildId`.

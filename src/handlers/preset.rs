@@ -197,7 +197,6 @@ impl PresetHandler {
             emoji_id: new.emoji_id,
             custom_emoji: new.custom_emoji,
             react_new_messages: true,
-            already_reported: Vec::new(),
         };
 
         self.repository.create(preset).await
@@ -215,8 +214,15 @@ impl PresetHandler {
         apply_simple_fields(&mut preset, &edit);
 
         // Editing is a delete+create; keeps the repository surface small.
+        // The reported messages belong to (guild, name), so they survive
+        // the edit by being moved to the (possibly new) name (#87).
         self.repository.delete(&self.guild_id, name).await?;
-        self.repository.create(preset).await
+        self.repository.create(preset.clone()).await?;
+        self.repository
+            .move_reports(&self.guild_id, name, &preset.name)
+            .await?;
+
+        Ok(preset)
     }
 
     /// Validate a rename: the name must be well formed and unused.
@@ -243,7 +249,9 @@ impl PresetHandler {
                 ErrorKind::NotFound,
             )
         })?;
-        self.repository.delete(&self.guild_id, name).await
+        self.repository.delete(&self.guild_id, name).await?;
+        // No preset to revert anymore: its report history goes too (#87).
+        self.repository.clear_reports(&self.guild_id, name).await
     }
 
     /// Undo a report so the message can be reported again.
@@ -283,6 +291,7 @@ mod tests {
     #[derive(Default)]
     struct FakePresets {
         stored: Mutex<Vec<AutoReportPreset>>,
+        reported: Mutex<Vec<(String, String, String)>>, // (guild, name, message)
     }
 
     #[async_trait]
@@ -313,20 +322,77 @@ mod tests {
 
         async fn mark_reported(
             &self,
-            _guild_id: &str,
-            _name: &str,
-            _message_id: &str,
-        ) -> Result<(), BotErr> {
-            Ok(())
+            guild_id: &str,
+            name: &str,
+            message_id: &str,
+        ) -> Result<bool, BotErr> {
+            let mut reported = self.reported.lock().unwrap();
+            let key = (
+                guild_id.to_string(),
+                name.to_string(),
+                message_id.to_string(),
+            );
+            if reported.contains(&key) {
+                return Ok(false);
+            }
+            reported.push(key);
+            Ok(true)
         }
 
         async fn unmark_reported(
             &self,
-            _guild_id: &str,
-            _name: &str,
-            _message_id: &str,
+            guild_id: &str,
+            name: &str,
+            message_id: &str,
         ) -> Result<bool, BotErr> {
-            Ok(false)
+            let key = (
+                guild_id.to_string(),
+                name.to_string(),
+                message_id.to_string(),
+            );
+            let mut reported = self.reported.lock().unwrap();
+            let before = reported.len();
+            reported.retain(|k| *k != key);
+            Ok(reported.len() < before)
+        }
+
+        async fn move_reports(
+            &self,
+            guild_id: &str,
+            old_name: &str,
+            new_name: &str,
+        ) -> Result<(), BotErr> {
+            let mut reported = self.reported.lock().unwrap();
+            for (guild, preset, _) in reported.iter_mut() {
+                if guild == guild_id && preset == old_name {
+                    *preset = new_name.to_string();
+                }
+            }
+            Ok(())
+        }
+
+        async fn clear_reports(&self, guild_id: &str, name: &str) -> Result<(), BotErr> {
+            self.reported
+                .lock()
+                .unwrap()
+                .retain(|(guild, preset, _)| !(guild == guild_id && preset == name));
+            Ok(())
+        }
+
+        async fn report_counts(&self, guild_id: &str) -> Result<Vec<(String, u64)>, BotErr> {
+            let mut counts: Vec<(String, u64)> = Vec::new();
+            for (guild, preset, _) in self.reported.lock().unwrap().iter() {
+                if guild != guild_id {
+                    continue;
+                }
+                if let Some(entry) = counts.iter_mut().find(|(name, _)| name == preset) {
+                    entry.1 += 1;
+                } else {
+                    counts.push((preset.clone(), 1));
+                }
+            }
+            counts.sort();
+            Ok(counts)
         }
     }
 
@@ -342,7 +408,6 @@ mod tests {
             emoji_id: None,
             custom_emoji: false,
             react_new_messages: true,
-            already_reported: vec![],
         }
     }
 

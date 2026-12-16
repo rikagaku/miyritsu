@@ -118,8 +118,58 @@ pub async fn connect(url: &str) -> Result<SqlitePool, BotErr> {
     }
 
     migrate_guild_columns(&pool).await?;
+    migrate_reported_messages(&pool).await?;
 
     Ok(pool)
+}
+
+/// Move reported-message tracking out of `auto_report_presets` (#87).
+///
+/// Older databases kept the reported message ids in a JSON array column.
+/// The ids are backfilled into `reported_messages` (which the schema
+/// creates) and the column is then dropped; a fresh database never had
+/// the column, so the migration is a no-op there.
+async fn migrate_reported_messages(pool: &SqlitePool) -> Result<(), BotErr> {
+    let columns = sqlx::query("PRAGMA table_info(auto_report_presets)")
+        .fetch_all(pool)
+        .await?;
+    let has_column = columns
+        .iter()
+        .any(|row| row.get::<String, _>("name") == "already_reported");
+
+    if !has_column {
+        return Ok(());
+    }
+
+    let presets = sqlx::query("SELECT guild_id, name, already_reported FROM auto_report_presets")
+        .fetch_all(pool)
+        .await?;
+
+    for preset in &presets {
+        let guild_id: String = preset.get("guild_id");
+        let name: String = preset.get("name");
+        let raw: String = preset.get("already_reported");
+        let reported: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
+
+        for message_id in reported {
+            ensure_guild(pool, &guild_id).await?;
+            sqlx::query(
+                "INSERT OR IGNORE INTO reported_messages (guild_id, preset_name, message_id)
+                 VALUES (?1, ?2, ?3)",
+            )
+            .bind(&guild_id)
+            .bind(&name)
+            .bind(&message_id)
+            .execute(pool)
+            .await?;
+        }
+    }
+
+    sqlx::query("ALTER TABLE auto_report_presets DROP COLUMN already_reported")
+        .execute(pool)
+        .await?;
+
+    Ok(())
 }
 
 /// Add nullable channel columns to guilds created before they existed.
