@@ -76,6 +76,64 @@ reply.config.command_permissions:
     en: "Permissions of `%{command}` are now %{allowed}."
     pt-BR: "As permissões de `%{command}` agora são %{allowed}."
 
+reply.config.permissions.title:
+    en: "Command permissions"
+    pt-BR: "Permissões de comandos"
+reply.config.permissions.list:
+    en: "Select a command to edit its permissions."
+    pt-BR: "Selecione um comando para editar as permissões."
+reply.config.permissions.select_command:
+    en: "Command to edit…"
+    pt-BR: "Comando a editar…"
+reply.config.permissions.command_title:
+    en: "Permissions of `%{command}`"
+    pt-BR: "Permissões de `%{command}`"
+reply.config.permissions.read_label:
+    en: "read"
+    pt-BR: "read"
+reply.config.permissions.exec_label:
+    en: "exec"
+    pt-BR: "exec"
+reply.config.permissions.dimension_read:
+    en: "see"
+    pt-BR: "ver"
+reply.config.permissions.dimension_exec:
+    en: "run"
+    pt-BR: "usar"
+reply.config.permissions.select_read:
+    en: "Edit read…"
+    pt-BR: "Editar read…"
+reply.config.permissions.select_exec:
+    en: "Edit exec…"
+    pt-BR: "Editar exec…"
+reply.config.permissions.public:
+    en: "public — everyone"
+    pt-BR: "public — todos"
+reply.config.permissions.private:
+    en: "private — administrators only"
+    pt-BR: "private — só administradores"
+reply.config.permissions.roles:
+    en: "specific roles…"
+    pt-BR: "cargos específicos…"
+reply.config.permissions.roles_for:
+    en: "Roles allowed to %{dimension} `%{command}`"
+    pt-BR: "Cargos autorizados a %{dimension} `%{command}`"
+reply.config.permissions.save:
+    en: "Save"
+    pt-BR: "Salvar"
+reply.config.permissions.cancel:
+    en: "Cancel"
+    pt-BR: "Cancelar"
+reply.config.permissions.saved:
+    en: "Permissions of `%{command}` saved."
+    pt-BR: "Permissões de `%{command}` salvas."
+reply.config.permissions.canceled:
+    en: "Edition canceled."
+    pt-BR: "Edição cancelada."
+reply.config.permissions.timeout:
+    en: "Session expired; run /config permissions again."
+    pt-BR: "Sessão expirada; execute /config permissions novamente."
+
 reply.config.log_channel:
     en: "Log events will be published to %{channel}."
     pt-BR: "Os eventos de log serão publicados em %{channel}."

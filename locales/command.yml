@@ -420,6 +420,18 @@ command.config.command_permissions.name:
 command.config.command_permissions.description:
     en: "Change which roles may run a command."
     pt-BR: "Altera quais papéis podem usar um comando."
+command.config.permissions.name:
+    en: "permissions"
+    pt-BR: "permissões"
+command.config.permissions.description:
+    en: "View and edit per-command permissions (read/exec)."
+    pt-BR: "Veja e edite as permissões por comando (read/exec)."
+command.config.permissions.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.config.permissions.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
 command.config.command_permissions.command.name:
     en: "command"
     pt-BR: "comando"

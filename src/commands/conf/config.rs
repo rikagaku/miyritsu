@@ -1,10 +1,13 @@
-use std::sync::Arc;
+use std::collections::HashMap;
 
 use poise::serenity_prelude as serenity;
-use serenity::all::GuildId;
+use serenity::all::{
+    ButtonStyle, ComponentInteractionDataKind, CreateActionRow, CreateButton, CreateEmbed,
+    CreateInteractionResponse, CreateInteractionResponseMessage, CreateSelectMenu,
+    CreateSelectMenuKind, CreateSelectMenuOption,
+};
 
 use crate::{
-    db::repository::CommandPermissionRepository,
     handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin},
     utils::matchs,
     Context,
@@ -54,21 +57,510 @@ pub fn describe_allowed(allowed: &str) -> String {
 }
 
 async fn update_permissions(
-    repository: Arc<dyn CommandPermissionRepository>,
-    guild_id: GuildId,
+    ctx: Context<'_>,
+    guild_id: &str,
     command: &str,
-    allowed: &str,
+    read: Option<&str>,
+    exec: Option<&str>,
 ) -> Result<(), BotErr> {
-    let guild = guild_id.to_string();
-    repository.ensure(&guild, &[command]).await?;
-    repository.set_allowed(&guild, command, allowed).await
+    let repository = ctx.data().repositories.permissions.clone();
+    repository.ensure(guild_id, &[command]).await?;
+
+    if let Some(exec) = exec {
+        repository.set_allowed(guild_id, command, exec).await?;
+    }
+    if let Some(read) = read {
+        repository.set_min_viewer(guild_id, command, read).await?;
+    }
+
+    // Keep the in-memory handler in sync so the change applies immediately.
+    {
+        let mut handler = ctx
+            .data()
+            .permissions
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(exec) = exec {
+            handler.set_allowed(guild_id, command, exec)?;
+        }
+        if let Some(read) = read {
+            handler.set_min_viewer(guild_id, command, read)?;
+        }
+    }
+
+    // Persist the whole table to permissions.json, atomically.
+    let snapshot = {
+        let handler = ctx
+            .data()
+            .permissions
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
+        handler.clone()
+    };
+    snapshot.save_to(&ctx.data().permissions_file)?;
+
+    Ok(())
+}
+
+/// How long a permissions-editing session stays open.
+const SESSION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// Custom ids of the interactive components, one per decision point.
+mod custom_id {
+    pub const COMMAND: &str = "perms.command";
+    pub const READ: &str = "perms.read";
+    pub const EXEC: &str = "perms.exec";
+    pub const ROLES_READ: &str = "perms.roles.read";
+    pub const ROLES_EXEC: &str = "perms.roles.exec";
+    pub const SAVE: &str = "perms.save";
+    pub const CANCEL: &str = "perms.cancel";
+}
+
+/// Edits waiting to be saved, in the storage form.
+#[derive(Default, Clone, PartialEq, Eq)]
+struct Pending {
+    read: Option<String>,
+    exec: Option<String>,
+}
+
+/// Current read/exec of one command, in the storage form.
+#[derive(Clone, PartialEq, Eq)]
+struct CommandState {
+    read: String,
+    exec: String,
+}
+
+/// The command picked in the session, plus its unapplied edits.
+#[derive(Default, Clone)]
+struct Session {
+    command: Option<String>,
+    pending: Pending,
+}
+
+/// One line of the listing embed for a command.
+fn listing_line(name: &str, state: &CommandState) -> String {
+    let read = t!("reply.config.permissions.read_label").to_string();
+    let exec = t!("reply.config.permissions.exec_label").to_string();
+    format!(
+        "• **{name}** — {read}: {}, {exec}: {}",
+        describe_allowed(&state.read),
+        describe_allowed(&state.exec),
+    )
+}
+
+/// The listing embed shown when the session opens.
+fn listing_embed(states: &HashMap<String, CommandState>) -> CreateEmbed {
+    let mut lines: Vec<String> = states
+        .iter()
+        .map(|(name, state)| listing_line(name, state))
+        .collect();
+    lines.sort();
+
+    let intro = t!("reply.config.permissions.list").to_string();
+    CreateEmbed::new()
+        .title(t!("reply.config.permissions.title").to_string())
+        .description(format!("{}\n\n{}", intro, lines.join("\n")))
+}
+
+/// The embed of the command editing view, with pending edits applied.
+fn editor_embed(command: &str, state: &CommandState, pending: &Pending) -> CreateEmbed {
+    let read = pending.read.clone().unwrap_or_else(|| state.read.clone());
+    let exec = pending.exec.clone().unwrap_or_else(|| state.exec.clone());
+
+    CreateEmbed::new()
+        .title(t!("reply.config.permissions.command_title", command = command).to_string())
+        .field(
+            t!("reply.config.permissions.read_label").to_string(),
+            describe_allowed(&read),
+            true,
+        )
+        .field(
+            t!("reply.config.permissions.exec_label").to_string(),
+            describe_allowed(&exec),
+            true,
+        )
+}
+
+/// A select menu offering the three policies of one dimension.
+fn policy_menu(custom_id: &'static str) -> CreateActionRow {
+    CreateActionRow::SelectMenu(
+        CreateSelectMenu::new(
+            custom_id,
+            CreateSelectMenuKind::String {
+                options: vec![
+                    CreateSelectMenuOption::new(
+                        t!("reply.config.permissions.public").to_string(),
+                        "public",
+                    ),
+                    CreateSelectMenuOption::new(
+                        t!("reply.config.permissions.private").to_string(),
+                        "private",
+                    ),
+                    CreateSelectMenuOption::new(
+                        t!("reply.config.permissions.roles").to_string(),
+                        "roles",
+                    ),
+                ],
+            },
+        )
+        .placeholder(if custom_id == custom_id::READ {
+            t!("reply.config.permissions.select_read").to_string()
+        } else {
+            t!("reply.config.permissions.select_exec").to_string()
+        }),
+    )
+}
+
+/// The save/cancel buttons shown below every editing view.
+fn save_row() -> CreateActionRow {
+    CreateActionRow::Buttons(vec![
+        CreateButton::new(custom_id::SAVE)
+            .label(t!("reply.config.permissions.save").to_string())
+            .style(ButtonStyle::Success),
+        CreateButton::new(custom_id::CANCEL)
+            .label(t!("reply.config.permissions.cancel").to_string())
+            .style(ButtonStyle::Secondary),
+    ])
+}
+
+/// The role multi-select of one dimension.
+fn roles_menu(custom_id: &'static str, dimension: &str, command: &str) -> CreateActionRow {
+    CreateActionRow::SelectMenu(
+        CreateSelectMenu::new(
+            custom_id,
+            CreateSelectMenuKind::Role {
+                default_roles: None,
+            },
+        )
+        .min_values(1)
+        .max_values(25)
+        .placeholder(
+            t!(
+                "reply.config.permissions.roles_for",
+                dimension = dimension,
+                command = command
+            )
+            .to_string(),
+        ),
+    )
+}
+
+/// A select menu listing the root commands to edit.
+fn command_menu(names: &[String]) -> CreateActionRow {
+    CreateActionRow::SelectMenu(
+        CreateSelectMenu::new(
+            custom_id::COMMAND,
+            CreateSelectMenuKind::String {
+                options: names
+                    .iter()
+                    .take(25)
+                    .map(|name| CreateSelectMenuOption::new(name.clone(), name.clone()))
+                    .collect(),
+            },
+        )
+        .placeholder(t!("reply.config.permissions.select_command").to_string()),
+    )
+}
+
+/// The selected values of a select-menu interaction, as ids/keys.
+///
+/// Works for string selects (policy/command keys) and role selects (role
+/// ids); other component types yield nothing.
+fn selected_values(interaction: &serenity::ComponentInteraction) -> Vec<String> {
+    match &interaction.data.kind {
+        ComponentInteractionDataKind::StringSelect { values } => values.clone(),
+        ComponentInteractionDataKind::RoleSelect { values } => {
+            values.iter().map(|role| role.get().to_string()).collect()
+        }
+        _ => vec![],
+    }
+}
+
+/// Acknowledge an interaction by replacing the session message.
+async fn update_session(
+    interaction: &serenity::ComponentInteraction,
+    ctx: Context<'_>,
+    embed: CreateEmbed,
+    components: Vec<CreateActionRow>,
+) -> Result<(), BotErr> {
+    interaction
+        .create_response(
+            ctx.serenity_context(),
+            CreateInteractionResponse::UpdateMessage(
+                CreateInteractionResponseMessage::new()
+                    .embed(embed)
+                    .components(components),
+            ),
+        )
+        .await
+        .map_err(|e| {
+            BotError::new(
+                format!("failed to update the permissions session: {e}"),
+                ErrorKind::Other,
+                ErrorOrigin::Internal,
+            )
+        })
+}
+
+/// View and edit per-command permissions (read/exec) in a guided flow.
+#[poise::command(slash_command, guild_only)]
+pub async fn permissions(
+    ctx: Context<'_>,
+    #[description = "Hide the reply?"] ephemeral: Option<bool>,
+) -> Result<(), BotErr> {
+    matchs::ephemeral(&ctx, ephemeral).await?;
+
+    let error_msg = t!("use.command.only_server").to_string();
+    let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
+    let guild = guild_id.get().to_string();
+
+    // Every root command is editable, even on guilds never synced before.
+    let mut names: Vec<String> = ctx
+        .framework()
+        .options()
+        .commands
+        .iter()
+        .map(|command| command.name.clone())
+        .collect();
+    names.sort();
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    ctx.data()
+        .repositories
+        .permissions
+        .ensure(&guild, &refs)
+        .await?;
+
+    let mut states: HashMap<String, CommandState> = ctx
+        .data()
+        .repositories
+        .permissions
+        .list(&guild)
+        .await?
+        .into_iter()
+        .map(|row| {
+            (
+                row.command_name,
+                CommandState {
+                    read: row.min_viewer,
+                    exec: row.allowed,
+                },
+            )
+        })
+        .collect();
+
+    let mut session = Session::default();
+
+    // Opening view: the listing with a command select menu.
+    let reply = ctx
+        .send(
+            poise::CreateReply::default()
+                .embed(listing_embed(&states))
+                .components(vec![command_menu(&names), save_row()]),
+        )
+        .await?;
+    let message = reply.into_message().await?;
+
+    loop {
+        let Some(interaction) = message
+            .await_component_interaction(ctx.serenity_context())
+            .author_id(ctx.author().id)
+            .timeout(SESSION_TIMEOUT)
+            .await
+        else {
+            // The session expired: disable further input with a notice.
+            let _ = ctx
+                .say(t!("reply.config.permissions.timeout").to_string())
+                .await;
+            return Ok(());
+        };
+
+        let current = session
+            .command
+            .as_ref()
+            .and_then(|command| states.get(command).cloned());
+
+        match interaction.data.custom_id.as_str() {
+            custom_id::COMMAND => {
+                let command = selected_values(&interaction)
+                    .first()
+                    .cloned()
+                    .unwrap_or_default();
+                session.command = Some(command.clone());
+                session.pending = Pending::default();
+
+                let state = states.get(&command).cloned().unwrap_or(CommandState {
+                    read: "private".to_string(),
+                    exec: "private".to_string(),
+                });
+                update_session(
+                    &interaction,
+                    ctx,
+                    editor_embed(&command, &state, &session.pending),
+                    vec![
+                        policy_menu(custom_id::READ),
+                        policy_menu(custom_id::EXEC),
+                        save_row(),
+                    ],
+                )
+                .await?;
+            }
+            custom_id::READ | custom_id::EXEC => {
+                let (Some(command), Some(state)) = (session.command.clone(), current.as_ref())
+                else {
+                    continue;
+                };
+
+                let values = selected_values(&interaction);
+                let value = values.first().map(String::as_str);
+                if value == Some("roles") {
+                    let dimension = if interaction.data.custom_id == custom_id::READ {
+                        t!("reply.config.permissions.dimension_read").to_string()
+                    } else {
+                        t!("reply.config.permissions.dimension_exec").to_string()
+                    };
+                    let roles_custom_id = if interaction.data.custom_id == custom_id::READ {
+                        custom_id::ROLES_READ
+                    } else {
+                        custom_id::ROLES_EXEC
+                    };
+
+                    update_session(
+                        &interaction,
+                        ctx,
+                        editor_embed(&command, state, &session.pending),
+                        vec![
+                            roles_menu(roles_custom_id, &dimension, &command),
+                            save_row(),
+                        ],
+                    )
+                    .await?;
+                    continue;
+                }
+
+                if interaction.data.custom_id == custom_id::READ {
+                    session.pending.read = value.map(str::to_string);
+                } else {
+                    session.pending.exec = value.map(str::to_string);
+                }
+
+                update_session(
+                    &interaction,
+                    ctx,
+                    editor_embed(&command, state, &session.pending),
+                    vec![
+                        policy_menu(custom_id::READ),
+                        policy_menu(custom_id::EXEC),
+                        save_row(),
+                    ],
+                )
+                .await?;
+            }
+            custom_id::ROLES_READ | custom_id::ROLES_EXEC => {
+                let (Some(command), Some(state)) = (session.command.clone(), current.as_ref())
+                else {
+                    continue;
+                };
+
+                let roles: Vec<String> = selected_values(&interaction);
+
+                // Discord already validated the roles; an empty pick is a no-op.
+                if !roles.is_empty() {
+                    let value = roles.join(",");
+                    if interaction.data.custom_id == custom_id::ROLES_READ {
+                        session.pending.read = Some(value);
+                    } else {
+                        session.pending.exec = Some(value);
+                    }
+                }
+
+                update_session(
+                    &interaction,
+                    ctx,
+                    editor_embed(&command, state, &session.pending),
+                    vec![
+                        policy_menu(custom_id::READ),
+                        policy_menu(custom_id::EXEC),
+                        save_row(),
+                    ],
+                )
+                .await?;
+            }
+            custom_id::SAVE => {
+                let Some(command) = session.command.clone() else {
+                    // Nothing picked yet: back to the listing.
+                    update_session(
+                        &interaction,
+                        ctx,
+                        listing_embed(&states),
+                        vec![command_menu(&names), save_row()],
+                    )
+                    .await?;
+                    continue;
+                };
+
+                update_permissions(
+                    ctx,
+                    &guild,
+                    &command,
+                    session.pending.read.as_deref(),
+                    session.pending.exec.as_deref(),
+                )
+                .await?;
+
+                // Refresh the local state with what was saved.
+                let fallback = CommandState {
+                    read: "private".to_string(),
+                    exec: "private".to_string(),
+                };
+                let state = states.entry(command.clone()).or_insert(fallback.clone());
+                if let Some(read) = &session.pending.read {
+                    state.read = read.clone();
+                }
+                if let Some(exec) = &session.pending.exec {
+                    state.exec = exec.clone();
+                }
+                session.pending = Pending::default();
+
+                update_session(
+                    &interaction,
+                    ctx,
+                    editor_embed(
+                        &command,
+                        states.get(&command).unwrap_or(&fallback),
+                        &session.pending,
+                    )
+                    .description(
+                        t!("reply.config.permissions.saved", command = command).to_string(),
+                    ),
+                    vec![
+                        policy_menu(custom_id::READ),
+                        policy_menu(custom_id::EXEC),
+                        save_row(),
+                    ],
+                )
+                .await?;
+            }
+            custom_id::CANCEL => {
+                update_session(
+                    &interaction,
+                    ctx,
+                    CreateEmbed::new()
+                        .description(t!("reply.config.permissions.canceled").to_string()),
+                    vec![],
+                )
+                .await?;
+                return Ok(());
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Change bot settings.
 #[poise::command(
     slash_command,
     guild_only,
-    subcommands("command_permissions", "log_channel")
+    subcommands("command_permissions", "log_channel", "permissions")
 )]
 pub async fn config(_ctx: Context<'_>) -> Result<(), BotErr> {
     Ok(())
@@ -111,6 +603,10 @@ pub async fn log_channel(
 }
 
 /// Change which roles may run a command.
+///
+/// The direct form of the guided `/config permissions` flow: sets the
+/// `allowed` (**exec**) policy by hand. Changes persist to SQLite, the
+/// in-memory handler and `permissions.json`.
 #[poise::command(slash_command, guild_only)]
 pub async fn command_permissions(
     ctx: Context<'_>,
@@ -133,19 +629,13 @@ pub async fn command_permissions(
     let allowed = parse_allow_list(&allow_list, &known_roles)?;
 
     update_permissions(
-        ctx.data().repositories.permissions.clone(),
-        guild_id,
+        ctx,
+        &guild_id.get().to_string(),
         &command,
-        &allowed,
+        None,
+        Some(&allowed),
     )
     .await?;
-
-    // Keep the in-memory handler in sync so the change applies immediately.
-    ctx.data()
-        .permissions
-        .write()
-        .unwrap_or_else(|e| e.into_inner())
-        .set_allowed(&guild_id.to_string(), &command, &allowed)?;
 
     ctx.say(t!(
         "reply.config.command_permissions",
@@ -196,5 +686,31 @@ mod tests {
     fn describes_the_log_channel() {
         assert_eq!(describe_log_channel(Some("900")), "<#900>");
         assert_eq!(describe_log_channel(None), "`disabled`");
+    }
+
+    #[test]
+    fn listing_line_shows_both_dimensions() {
+        let state = CommandState {
+            read: "public".to_string(),
+            exec: "111,222".to_string(),
+        };
+
+        let line = listing_line("ban", &state);
+        assert!(line.contains("**ban**"), "{line}");
+        assert!(line.contains("`public`"), "{line}");
+        assert!(line.contains("<@&111>, <@&222>"), "{line}");
+    }
+
+    #[test]
+    fn the_guided_flow_texts_resolve() {
+        for key in [
+            "reply.config.permissions.title",
+            "reply.config.permissions.list",
+            "reply.config.permissions.canceled",
+            "reply.config.permissions.timeout",
+        ] {
+            let text = t!(key).to_string();
+            assert_ne!(text, key, "missing translation for {key}");
+        }
     }
 }

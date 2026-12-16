@@ -21,6 +21,8 @@ pub struct BotData {
     pub repositories: db::repository::Repositories,
     pub developer_id: Option<serenity::UserId>,
     pub permissions: std::sync::Arc<std::sync::RwLock<handlers::permission::PermissionsHandler>>,
+    /// Where `permissions.json` lives, so permission edits can persist.
+    pub permissions_file: String,
 }
 
 /// Convenience alias for poise's command context.
@@ -107,6 +109,7 @@ struct SetupState {
     developer_id: Option<serenity::UserId>,
     repositories: db::repository::Repositories,
     permissions: std::sync::Arc<std::sync::RwLock<handlers::permission::PermissionsHandler>>,
+    permissions_file: String,
     command_names: Vec<String>,
 }
 
@@ -140,6 +143,7 @@ async fn setup(
         repositories: state.repositories,
         developer_id: state.developer_id,
         permissions: state.permissions,
+        permissions_file: state.permissions_file,
     })
 }
 
@@ -149,6 +153,7 @@ fn build_framework(
     developer_id: Option<serenity::UserId>,
     repositories: db::repository::Repositories,
     permissions: std::sync::Arc<std::sync::RwLock<handlers::permission::PermissionsHandler>>,
+    permissions_file: String,
     commands: Vec<poise::Command<BotData, BotErr>>,
     command_names: Vec<String>,
 ) -> poise::Framework<BotData, BotErr> {
@@ -157,6 +162,7 @@ fn build_framework(
         developer_id,
         repositories,
         permissions,
+        permissions_file,
         command_names,
     };
 
@@ -215,6 +221,7 @@ async fn main() {
         developer_id,
         repositories,
         permissions,
+        permissions_path,
         commands,
         command_names,
     );
