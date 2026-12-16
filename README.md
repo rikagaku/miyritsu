@@ -36,6 +36,12 @@ Per-command permissions for each guild live in `permissions.json`.
 in every guild, bypassing `permissions.json` and Discord permission
 requirements. A missing, invalid or ordinary id grants nothing.
 
+Each command has two independent permission dimensions, both following
+the same policy (`"public"`, `"private"` or a role-id list):
+
+- `allowed` (**exec**): who may run the command.
+- `minViewer` (**read**): who may see/consult the command.
+
 ## 🛠️ Development
 
 ```bash

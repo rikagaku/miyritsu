@@ -184,6 +184,36 @@ async fn permissions_can_be_read_and_updated() {
 }
 
 #[tokio::test]
+async fn min_viewer_can_be_read_and_updated() {
+    use crate::db::repository::CommandPermissionRepository;
+    use crate::db::sqlite::SqliteCommandPermissionRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let permissions = SqliteCommandPermissionRepository::new(pool);
+
+    permissions.ensure("g", &["kick"]).await.unwrap();
+
+    // Defaults: both dimensions start private.
+    let stored = permissions.get("g", "kick").await.unwrap().unwrap();
+    assert_eq!(stored.allowed, "private");
+    assert_eq!(stored.min_viewer, "private");
+
+    // The two dimensions update independently.
+    permissions
+        .set_allowed("g", "kick", "public")
+        .await
+        .unwrap();
+    permissions
+        .set_min_viewer("g", "kick", "999,888")
+        .await
+        .unwrap();
+
+    let stored = permissions.get("g", "kick").await.unwrap().unwrap();
+    assert_eq!(stored.allowed, "public");
+    assert_eq!(stored.min_viewer, "999,888");
+}
+
+#[tokio::test]
 async fn presets_can_be_deleted_and_report_flags_round_trip() {
     use crate::db::domain::{AutoReportPreset, PresetKind};
     use crate::db::repository::PresetRepository;

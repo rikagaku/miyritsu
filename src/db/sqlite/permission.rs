@@ -79,4 +79,23 @@ impl CommandPermissionRepository for SqliteCommandPermissionRepository {
 
         Ok(())
     }
+
+    async fn set_min_viewer(
+        &self,
+        guild_id: &str,
+        command_name: &str,
+        min_viewer: &str,
+    ) -> Result<(), BotErr> {
+        sqlx::query(
+            "UPDATE command_permissions SET min_viewer = ?3
+             WHERE guild_id = ?1 AND command_name = ?2",
+        )
+        .bind(guild_id)
+        .bind(command_name)
+        .bind(min_viewer)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
 }

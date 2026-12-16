@@ -59,12 +59,19 @@ pub trait CommandPermissionRepository: Send + Sync {
         command_name: &str,
     ) -> Result<Option<CommandPermission>, BotErr>;
     async fn list(&self, guild_id: &str) -> Result<Vec<CommandPermission>, BotErr>;
-    /// Update the `allowed` value for an existing command permission.
+    /// Update the `allowed` (**exec**) value for an existing command permission.
     async fn set_allowed(
         &self,
         guild_id: &str,
         command_name: &str,
         allowed: &str,
+    ) -> Result<(), BotErr>;
+    /// Update the `min_viewer` (**read**) value for an existing command permission.
+    async fn set_min_viewer(
+        &self,
+        guild_id: &str,
+        command_name: &str,
+        min_viewer: &str,
     ) -> Result<(), BotErr>;
 }
 

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin};
 
@@ -8,32 +8,37 @@ use crate::handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin};
 pub type PermissionsFile = HashMap<String, GuildConfig>;
 
 /// A guild entry from `permissions.json`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GuildConfig {
-    #[allow(dead_code)] // kept for parity with permissions.json
     pub name: String,
     pub commands: HashMap<String, CommandConfig>,
 }
 
 /// Per-command permission config.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CommandConfig {
     pub roles: CommandRoles,
 }
 
-/// Roles allowed to run a command.
-#[derive(Debug, Clone, Deserialize)]
+/// The two permission dimensions of one command.
+///
+/// - `allowed` (**exec**): who may *run* the command.
+/// - `min_viewer` (**read**): who may *see/consult* the command.
+///
+/// Both follow the same policy: `"public"`, `"private"` (default) or a
+/// list of role ids.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CommandRoles {
-    /// `"public"`, `"private"`, or a list of role ids.
+    /// Who may run the command: `"public"`, `"private"`, or a list of role ids.
     #[serde(default = "default_allowed")]
     pub allowed: Allowed,
-    /// Minimum role/permission viewer. `"public"` or `"private"` by default.
+    /// Who may see/consult the command: `"public"` or `"private"` by default.
     #[serde(default = "default_min_viewer", rename = "minViewer")]
     pub min_viewer: Allowed,
 }
 
 /// Either a keyword or an explicit role list.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Allowed {
     Keyword(Keyword),
@@ -41,7 +46,7 @@ pub enum Allowed {
 }
 
 /// `public` or `private`.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Keyword {
     Public,
@@ -65,7 +70,47 @@ impl Default for CommandRoles {
     }
 }
 
+/// What each permission dimension decides for one command.
+///
+/// Both are evaluated independently: a member may be allowed to *see* a
+/// command (`read`) without being allowed to *run* it (`exec`), and vice
+/// versa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommandAccess {
+    /// Whether the member may see/consult the command (`minViewer`).
+    pub read: bool,
+    /// Whether the member may run the command (`allowed`).
+    pub exec: bool,
+}
+
+/// How a single policy (`Allowed`) is interpreted.
+///
+/// 1. `private` (default) → only administrators.
+/// 2. `public` → everyone.
+/// 3. a list of role ids → any of those roles, plus administrators.
+fn policy_grants(policy: &Allowed, member_role_ids: &[String], is_administrator: bool) -> bool {
+    if is_administrator {
+        return true;
+    }
+
+    match policy {
+        Allowed::Keyword(Keyword::Public) => true,
+        Allowed::Keyword(Keyword::Private) => false,
+        Allowed::Roles(allowed) => member_role_ids
+            .iter()
+            .any(|role| allowed.iter().any(|a| a == role)),
+    }
+}
+
+/// Which policy field a setter targets.
+#[derive(Debug, Clone, Copy)]
+enum PolicyKind {
+    Exec,
+    Read,
+}
+
 /// Loads `permissions.json` and answers authorization questions.
+#[derive(Clone)]
 pub struct PermissionsHandler {
     file: PermissionsFile,
 }
@@ -96,12 +141,9 @@ impl PermissionsHandler {
             .map(|cmd| &cmd.roles)
     }
 
-    /// Whether a member with `member_role_ids` may use `command_name`.
+    /// Whether a member with `member_role_ids` may *run* `command_name`.
     ///
-    /// Rules, in order:
-    /// 1. `private` (default) → only administrators.
-    /// 2. `public` → everyone.
-    /// 3. a list of role ids → any of those roles, plus administrators.
+    /// The `exec` dimension (`allowed`); see [`Self::resolve`].
     pub fn is_allowed(
         &self,
         guild_id: &str,
@@ -109,18 +151,44 @@ impl PermissionsHandler {
         member_role_ids: &[String],
         is_administrator: bool,
     ) -> bool {
-        if is_administrator {
-            return true;
-        }
+        self.resolve(guild_id, command_name, member_role_ids, is_administrator)
+            .exec
+    }
 
+    /// Whether a member with `member_role_ids` may *see* `command_name`.
+    ///
+    /// The `read` dimension (`minViewer`); see [`Self::resolve`].
+    pub fn can_view(
+        &self,
+        guild_id: &str,
+        command_name: &str,
+        member_role_ids: &[String],
+        is_administrator: bool,
+    ) -> bool {
+        self.resolve(guild_id, command_name, member_role_ids, is_administrator)
+            .read
+    }
+
+    /// Evaluate read and exec independently for one command.
+    ///
+    /// An unknown guild or command grants nothing: the default policy is
+    /// `private`, so members who are not administrators are denied on both
+    /// dimensions.
+    pub fn resolve(
+        &self,
+        guild_id: &str,
+        command_name: &str,
+        member_role_ids: &[String],
+        is_administrator: bool,
+    ) -> CommandAccess {
         match self.command_config(guild_id, command_name) {
-            None => false,
-            Some(roles) => match &roles.allowed {
-                Allowed::Keyword(Keyword::Public) => true,
-                Allowed::Keyword(Keyword::Private) => false,
-                Allowed::Roles(allowed) => member_role_ids
-                    .iter()
-                    .any(|role| allowed.iter().any(|a| a == role)),
+            None => CommandAccess {
+                read: false,
+                exec: false,
+            },
+            Some(roles) => CommandAccess {
+                read: policy_grants(&roles.min_viewer, member_role_ids, is_administrator),
+                exec: policy_grants(&roles.allowed, member_role_ids, is_administrator),
             },
         }
     }
@@ -144,8 +212,8 @@ impl PermissionsHandler {
             .collect()
     }
 
-    /// Apply an `allowed` change to the in-memory table so it takes effect
-    /// immediately, without a restart.
+    /// Apply an `allowed` (**exec**) change to the in-memory table so it
+    /// takes effect immediately, without a restart.
     ///
     /// Accepts the storage form: `public`, `private`, or comma-separated role ids.
     pub fn set_allowed(
@@ -154,7 +222,30 @@ impl PermissionsHandler {
         command_name: &str,
         allowed: &str,
     ) -> Result<(), BotErr> {
-        let parsed = parse_stored_allowed(allowed)?;
+        self.set_policy(guild_id, command_name, allowed, PolicyKind::Exec)
+    }
+
+    /// Apply a `min_viewer` (**read**) change to the in-memory table so it
+    /// takes effect immediately, without a restart.
+    ///
+    /// Accepts the storage form: `public`, `private`, or comma-separated role ids.
+    pub fn set_min_viewer(
+        &mut self,
+        guild_id: &str,
+        command_name: &str,
+        min_viewer: &str,
+    ) -> Result<(), BotErr> {
+        self.set_policy(guild_id, command_name, min_viewer, PolicyKind::Read)
+    }
+
+    fn set_policy(
+        &mut self,
+        guild_id: &str,
+        command_name: &str,
+        value: &str,
+        kind: PolicyKind,
+    ) -> Result<(), BotErr> {
+        let parsed = parse_stored_allowed(value)?;
 
         let guild = self
             .file
@@ -164,14 +255,61 @@ impl PermissionsHandler {
                 commands: HashMap::new(),
             });
 
-        guild
+        let roles = &mut guild
             .commands
             .entry(command_name.to_string())
             .or_insert_with(|| CommandConfig {
                 roles: CommandRoles::default(),
             })
-            .roles
-            .allowed = parsed;
+            .roles;
+
+        match kind {
+            PolicyKind::Exec => roles.allowed = parsed,
+            PolicyKind::Read => roles.min_viewer = parsed,
+        }
+
+        Ok(())
+    }
+
+    /// Serialize the whole table back into `permissions.json` format.
+    ///
+    /// Round-trip safe: loading the result again yields the same table,
+    /// including `minViewer` values.
+    pub fn to_json(&self) -> Result<String, BotErr> {
+        serde_json::to_string_pretty(&self.file).map_err(|e| {
+            BotError::new(
+                format!("failed to serialize permissions.json: {e}"),
+                ErrorKind::CorruptedFile,
+                ErrorOrigin::Internal,
+            )
+        })
+    }
+
+    /// Write the table to `path` atomically.
+    ///
+    /// The content is written to a sibling temporary file first and then
+    /// renamed over the target, so a crash mid-write never leaves a
+    /// truncated `permissions.json` behind.
+    pub fn save_to(&self, path: &str) -> Result<(), BotErr> {
+        let json = self.to_json()?;
+        let tmp = format!("{path}.tmp");
+
+        std::fs::write(&tmp, json).map_err(|e| {
+            BotError::new(
+                format!("failed to write {tmp}: {e}"),
+                ErrorKind::Other,
+                ErrorOrigin::Internal,
+            )
+        })?;
+
+        std::fs::rename(&tmp, path).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            BotError::new(
+                format!("failed to replace {path}: {e}"),
+                ErrorKind::Other,
+                ErrorOrigin::Internal,
+            )
+        })?;
 
         Ok(())
     }
@@ -248,5 +386,130 @@ mod tests {
         let h = handler();
         assert!(!h.is_allowed("404", "public_cmd", &[], false));
         assert!(!h.is_allowed("111", "missing", &[], false));
+    }
+
+    #[test]
+    fn read_and_exec_are_evaluated_independently() {
+        let h = PermissionsHandler::from_json(
+            r#"{
+                "111": {
+                    "name": "Test",
+                    "commands": {
+                        "visible_only": { "roles": { "allowed": "private", "minViewer": "public" } },
+                        "runnable_only": { "roles": { "allowed": "public", "minViewer": "private" } },
+                        "both_roles": { "roles": { "allowed": ["777"], "minViewer": ["888"] } }
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+
+        // public read + private exec: everyone sees, nobody runs.
+        let access = h.resolve("111", "visible_only", &[], false);
+        assert!(access.read);
+        assert!(!access.exec);
+
+        // public exec + private read: everyone runs, nobody sees.
+        let access = h.resolve("111", "runnable_only", &[], false);
+        assert!(!access.read);
+        assert!(access.exec);
+
+        // Independent role lists per dimension.
+        let access = h.resolve("111", "both_roles", &["777".to_string()], false);
+        assert!(!access.read);
+        assert!(access.exec);
+        let access = h.resolve("111", "both_roles", &["888".to_string()], false);
+        assert!(access.read);
+        assert!(!access.exec);
+
+        // Administrators pass on both dimensions.
+        let access = h.resolve("111", "both_roles", &[], true);
+        assert!(access.read && access.exec);
+
+        // The old `is_allowed` helper agrees with resolve's exec.
+        assert!(h.is_allowed("111", "runnable_only", &[], false));
+        assert!(!h.can_view("111", "runnable_only", &[], false));
+    }
+
+    #[test]
+    fn min_viewer_defaults_to_private() {
+        let h = PermissionsHandler::from_json(
+            r#"{
+                "111": {
+                    "name": "Test",
+                    "commands": { "cmd": { "roles": { "allowed": "public" } } }
+                }
+            }"#,
+        )
+        .unwrap();
+
+        // No `minViewer` key: read stays private, exec is public.
+        let access = h.resolve("111", "cmd", &[], false);
+        assert!(access.exec);
+        assert!(!access.read);
+    }
+
+    #[test]
+    fn set_min_viewer_takes_effect_immediately() {
+        let mut h = handler();
+        assert!(!h.can_view("111", "private_cmd", &[], false));
+
+        h.set_min_viewer("111", "private_cmd", "public").unwrap();
+        assert!(h.can_view("111", "private_cmd", &[], false));
+        // Exec untouched by the read change.
+        assert!(!h.is_allowed("111", "private_cmd", &[], false));
+
+        // Setting a dimension on an unknown command creates the entry with
+        // the other dimension at its default (private).
+        h.set_min_viewer("222", "new_cmd", "public").unwrap();
+        assert!(h.can_view("222", "new_cmd", &[], false));
+        assert!(!h.is_allowed("222", "new_cmd", &[], false));
+
+        h.set_allowed("222", "new_cmd", "public").unwrap();
+        assert!(h.is_allowed("222", "new_cmd", &[], false));
+    }
+
+    #[test]
+    fn json_round_trip_preserves_min_viewer() {
+        let json = r#"{
+            "111": {
+                "name": "Test",
+                "commands": {
+                    "cmd": { "roles": { "allowed": ["999"], "minViewer": "public" } }
+                }
+            }
+        }"#;
+        let h = PermissionsHandler::from_json(json).unwrap();
+
+        let serialized = h.to_json().unwrap();
+        let reloaded = PermissionsHandler::from_json(&serialized).unwrap();
+
+        let access = reloaded.resolve("111", "cmd", &["999".to_string()], false);
+        assert!(access.read && access.exec);
+        assert_eq!(reloaded.to_json().unwrap(), serialized);
+    }
+
+    #[test]
+    fn save_to_writes_atomically_and_leaves_no_temp_file() {
+        let path = std::env::temp_dir().join(format!(
+            "miyritsu-perms-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .subsec_nanos()
+        ));
+        let path = path.to_str().unwrap();
+
+        let mut h = handler();
+        h.set_min_viewer("111", "private_cmd", "public").unwrap();
+        h.save_to(path).unwrap();
+
+        let reloaded = PermissionsHandler::load_from(path).unwrap();
+        assert!(reloaded.can_view("111", "private_cmd", &[], false));
+
+        // The temporary file is gone; only the target remains.
+        assert!(!std::path::Path::new(&format!("{path}.tmp")).exists());
+        let _ = std::fs::remove_file(path);
     }
 }
