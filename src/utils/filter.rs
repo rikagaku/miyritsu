@@ -1,3 +1,4 @@
+use poise::serenity_prelude as serenity;
 use regex::Regex;
 
 use crate::handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin};
@@ -70,4 +71,51 @@ pub fn split_emoji(raw: &str) -> (String, Option<String>, bool) {
     }
 
     (raw.to_string(), None, false)
+}
+
+/// Turn a stored preset emoji back into a Discord reaction.
+///
+/// The shared reaction primitive of autoreport and autoemote (#77/#78):
+/// both kinds of preset only differ in what reacting leads to, so the
+/// construction lives here, used by the commands and the event router.
+pub fn reaction_type(
+    emoji: &str,
+    emoji_id: Option<&str>,
+    custom: bool,
+) -> Option<serenity::all::ReactionType> {
+    use serenity::all::ReactionType;
+
+    if custom {
+        let id = emoji_id?.parse().ok()?;
+        // A custom emoji needs its name; fall back to a placeholder if absent.
+        return Some(ReactionType::Custom {
+            animated: false,
+            id,
+            name: Some(emoji.to_string()),
+        });
+    }
+
+    Some(ReactionType::Unicode(emoji.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::serenity::all::ReactionType;
+
+    #[test]
+    fn unicode_emoji_becomes_unicode_reaction() {
+        let reaction = reaction_type("⭐", None, false).unwrap();
+        assert!(matches!(reaction, ReactionType::Unicode(ref e) if e == "⭐"));
+    }
+
+    #[test]
+    fn custom_emoji_requires_an_id() {
+        assert!(reaction_type("name", None, true).is_none());
+        let reaction = reaction_type("name", Some("123"), true).unwrap();
+        match reaction {
+            ReactionType::Custom { id, .. } => assert_eq!(id.get(), 123),
+            _ => panic!("expected a custom reaction"),
+        }
+    }
 }

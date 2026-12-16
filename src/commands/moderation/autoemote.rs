@@ -1,5 +1,5 @@
 use poise::serenity_prelude as serenity;
-use serenity::all::{ChannelId, ReactionType};
+use serenity::all::ChannelId;
 
 use crate::{
     db::domain::PresetKind,
@@ -22,21 +22,6 @@ async fn handler(ctx: Context<'_>) -> Result<PresetHandler, BotErr> {
         ctx.data().repositories.presets.clone(),
         guild_id.get().to_string(),
     ))
-}
-
-/// Resolve a stored emoji into something serenity can react with.
-pub fn reaction_type(emoji: &str, emoji_id: Option<&str>, custom: bool) -> Option<ReactionType> {
-    if custom {
-        let id = emoji_id?.parse().ok()?;
-        // A custom emoji needs its name; fall back to a placeholder if absent.
-        return Some(ReactionType::Custom {
-            animated: false,
-            id,
-            name: Some(emoji.to_string()),
-        });
-    }
-
-    Some(ReactionType::Unicode(emoji.to_string()))
 }
 
 fn describe(presets: &[crate::db::domain::AutoReportPreset]) -> serenity::CreateEmbed {
@@ -194,12 +179,6 @@ pub async fn list(
 mod tests {
     use super::*;
 
-    #[test]
-    fn unicode_emoji_becomes_unicode_reaction() {
-        let reaction = reaction_type("⭐", None, false).unwrap();
-        assert!(matches!(reaction, ReactionType::Unicode(ref e) if e == "⭐"));
-    }
-
     fn preset(name: &str, chat: &str, emoji: &str) -> crate::db::domain::AutoReportPreset {
         crate::db::domain::AutoReportPreset {
             id: "1".into(),
@@ -231,15 +210,5 @@ mod tests {
         assert!(description.contains("react"));
         assert!(description.contains("⭐"));
         assert!(description.contains("<#100>"));
-    }
-
-    #[test]
-    fn custom_emoji_requires_an_id() {
-        assert!(reaction_type("name", None, true).is_none());
-        let reaction = reaction_type("name", Some("123"), true).unwrap();
-        match reaction {
-            ReactionType::Custom { id, .. } => assert_eq!(id.get(), 123),
-            _ => panic!("expected a custom reaction"),
-        }
     }
 }

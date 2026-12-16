@@ -31,9 +31,12 @@ pub struct PresetMatch {
 
 /// Find the preset a reaction belongs to.
 ///
-/// A reaction matches a preset when it comes from a non-bot user, was
-/// added in the preset's chat channel, and the emoji matches (custom id
-/// or unicode name).
+/// Only `Report` presets can be routed here (#78): autoemote reactions are
+/// decorative, so clicking one must never open the report flow.
+///
+/// A reaction matches when it comes from a non-bot user, was added in a
+/// Report preset's chat channel, and the emoji matches (custom id or
+/// unicode name).
 pub fn match_preset(presets: &[AutoReportPreset], event: &ReactionEvent) -> Option<PresetMatch> {
     if event.is_bot {
         return None;
@@ -42,7 +45,9 @@ pub fn match_preset(presets: &[AutoReportPreset], event: &ReactionEvent) -> Opti
     presets
         .iter()
         .find(|preset| {
-            preset.chat_id == event.channel_id.get().to_string() && emoji_matches(preset, event)
+            preset.kind == crate::db::domain::PresetKind::Report
+                && preset.chat_id == event.channel_id.get().to_string()
+                && emoji_matches(preset, event)
         })
         .map(|preset| PresetMatch {
             guild_id: preset.guild_id.clone(),
@@ -161,15 +166,27 @@ pub async fn dispatch(ctx: &serenity::Context, data: &BotData, event: &serenity:
                 "message received"
             );
             if !new_message.author.bot {
-                react_for_emote_presets(ctx, data, new_message).await;
+                react_for_presets(ctx, data, new_message).await;
             }
         }
         serenity::FullEvent::ReactionAdd { add_reaction } => {
+            let user_id = add_reaction
+                .user_id
+                .or_else(|| add_reaction.member.as_ref().map(|member| member.user.id));
+            let Some(user_id) = user_id else {
+                debug!(
+                    channel = %add_reaction.channel_id,
+                    message = %add_reaction.message_id,
+                    "ignoring reaction without a user id"
+                );
+                return;
+            };
+
             let event = ReactionEvent {
                 guild_id: add_reaction.guild_id,
                 channel_id: add_reaction.channel_id,
                 message_id: add_reaction.message_id,
-                user_id: add_reaction.user_id.unwrap_or(UserId::new(0)),
+                user_id,
                 is_bot: add_reaction
                     .member
                     .as_ref()
@@ -198,12 +215,13 @@ fn reaction_id(emoji: &ReactionType) -> Option<String> {
     }
 }
 
-/// React to a new message for every matching `Emote` preset.
-async fn react_for_emote_presets(
-    ctx: &serenity::Context,
-    data: &BotData,
-    message: &serenity::Message,
-) {
+/// React to a new message for every matching preset.
+///
+/// The shared reaction mechanism of autoreport and autoemote (#77/#78):
+/// both kinds react to new messages in their watched chat when
+/// `react_new_messages` is on — autoreport so users can click to report,
+/// autoemote for the reaction alone.
+async fn react_for_presets(ctx: &serenity::Context, data: &BotData, message: &serenity::Message) {
     let Some(guild_id) = message.guild_id else {
         return;
     };
@@ -216,29 +234,41 @@ async fn react_for_emote_presets(
     {
         Ok(presets) => presets,
         Err(err) => {
-            warn!(%err, "failed to load presets for autoemote");
+            warn!(%err, "failed to load presets for reactions");
             return;
         }
     };
 
-    for preset in presets
-        .iter()
-        .filter(|p| p.kind == crate::db::domain::PresetKind::Emote)
-        .filter(|p| p.chat_id == message.channel_id.get().to_string())
-    {
-        let Some(reaction) = crate::commands::moderation::autoemote::reaction_type(
+    for preset in presets_reacting_to(&presets, message.channel_id) {
+        let Some(reaction) = crate::utils::filter::reaction_type(
             &preset.emoji,
             preset.emoji_id.as_deref(),
             preset.custom_emoji,
         ) else {
-            warn!(preset = %preset.name, "invalid emoji in autoemote preset");
+            warn!(preset = %preset.name, "invalid emoji in preset");
             continue;
         };
 
         if let Err(err) = message.react(&ctx.http, reaction).await {
-            warn!(%err, preset = %preset.name, "failed to react for autoemote");
+            warn!(%err, preset = %preset.name, "failed to react for preset");
         }
     }
+}
+
+/// Which presets should react to a new message in `channel_id`.
+///
+/// Pure so the shared selection rules stay tested: the preset must watch
+/// the message's channel and have `react_new_messages` enabled, whatever
+/// its kind.
+pub fn presets_reacting_to(
+    presets: &[AutoReportPreset],
+    channel_id: ChannelId,
+) -> Vec<&AutoReportPreset> {
+    presets
+        .iter()
+        .filter(|p| p.react_new_messages)
+        .filter(|p| p.chat_id == channel_id.get().to_string())
+        .collect()
 }
 
 #[cfg(test)]
@@ -324,5 +354,71 @@ mod tests {
         let mut event = reaction(100, "anything", false);
         event.emoji_id = Some("999".into());
         assert!(match_preset(&[custom], &event).is_some());
+    }
+
+    fn emote(name: &str, chat: &str, emoji: &str) -> AutoReportPreset {
+        let mut emote_preset = preset(name, chat, emoji);
+        emote_preset.kind = crate::db::domain::PresetKind::Emote;
+        // Autoemote reuses the watched channel as its log channel.
+        emote_preset.log_chat_id = chat.into();
+        emote_preset
+    }
+
+    #[test]
+    fn clicking_an_autoemote_reaction_never_routes_to_the_report_flow() {
+        // #78: an Emote preset with the same channel and emoji must not be
+        // matched by the reaction router, whatever the reaction looks like.
+        let emote_preset = emote("reactions", "100", "⭐");
+        assert!(match_preset(&[emote_preset], &reaction(100, "⭐", false)).is_none());
+
+        // A custom-emoji autoemote is equally ignored.
+        let mut custom = emote("custom", "100", "name");
+        custom.custom_emoji = true;
+        custom.emoji_id = Some("999".into());
+        let mut event = reaction(100, "anything", false);
+        event.emoji_id = Some("999".into());
+        assert!(match_preset(&[custom], &event).is_none());
+    }
+
+    #[test]
+    fn report_presets_are_still_routed_by_reactions() {
+        // The Emote filter must not drop the Report flow itself.
+        let report_preset = preset("p1", "100", "⭐");
+        assert!(match_preset(&[report_preset], &reaction(100, "⭐", false)).is_some());
+    }
+
+    #[test]
+    fn both_kinds_react_to_new_messages_when_the_flag_is_on() {
+        // #77: autoreport reacts again (so users can report), and autoemote
+        // keeps reacting; the shared selection ignores the kind.
+        let presets = vec![preset("report", "100", "⭐"), emote("emote", "100", "🔥")];
+        let channel = ChannelId::new(100);
+        let names: Vec<&str> = presets_reacting_to(&presets, channel)
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["report", "emote"]);
+    }
+
+    #[test]
+    fn reactions_only_happen_in_the_preset_channel_and_when_enabled() {
+        let mut report_preset = preset("report", "100", "⭐");
+        let mut emote_preset = emote("emote", "200", "🔥");
+        let channel = ChannelId::new(100);
+
+        // A preset that opted out of reacting is skipped, whatever the kind.
+        report_preset.react_new_messages = false;
+        emote_preset.react_new_messages = false;
+        assert!(
+            presets_reacting_to(&[report_preset.clone(), emote_preset.clone()], channel).is_empty()
+        );
+
+        // With the flag on, only the preset watching this channel reacts.
+        report_preset.react_new_messages = true;
+        emote_preset.react_new_messages = true;
+        let presets = vec![report_preset, emote_preset];
+        let reacting = presets_reacting_to(&presets, channel);
+        assert_eq!(reacting.len(), 1);
+        assert_eq!(reacting[0].name, "report");
     }
 }
