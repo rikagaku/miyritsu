@@ -2,7 +2,7 @@ use poise::serenity_prelude as serenity;
 use serenity::all::User;
 
 use crate::{
-    db::domain::Punishment,
+    db::domain::{NewPunishment, Punishment, PunishmentType},
     handlers::{error::BotErr, punishment::PunishmentHandler},
     utils::matchs,
     Context,
@@ -64,6 +64,29 @@ pub fn case_embed(punishment: &Punishment) -> serenity::CreateEmbed {
     }
 
     embed
+}
+
+/// Build the inverse case of `original`.
+///
+/// The revocation is credited to `performer` — the staff member who ran the
+/// command — never to the moderator of the original case (#86). The log
+/// embed uses the same attribution, so the two artifacts agree.
+pub fn undo_case(
+    original: &Punishment,
+    kind: PunishmentType,
+    performer: serenity::UserId,
+    reason: String,
+    now: chrono::DateTime<chrono::Utc>,
+) -> NewPunishment {
+    NewPunishment {
+        guild_id: original.guild_id.clone(),
+        user_id: original.user_id.clone(),
+        moderator_id: performer.get().to_string(),
+        kind,
+        reason,
+        created_at: now,
+        expires_at: now,
+    }
 }
 
 /// Render a page of a user's cases.
@@ -204,14 +227,13 @@ pub async fn undo(
 
     let now = ctx.created_at().to_utc();
     let undo_case = handler
-        .add(
-            serenity::UserId::new(original.user_id.parse().unwrap_or_default()),
-            serenity::UserId::new(original.moderator_id.parse().unwrap_or_default()),
+        .add_record(undo_case(
+            &original,
             undo_type,
+            ctx.author().id,
             reason.clone(),
             now,
-            now,
-        )
+        ))
         .await?;
 
     crate::handlers::event_log::edit_case(
@@ -348,5 +370,26 @@ mod tests {
         let description = json["description"].as_str().unwrap();
         assert!(description.contains("spam"));
         assert!(description.contains("Case 7"));
+    }
+
+    #[test]
+    fn the_undo_case_is_credited_to_who_performed_it() {
+        // #86: the revocation must name the staff member running the
+        // command, never the moderator of the original case.
+        let performer = serenity::all::UserId::new(999);
+        let now = Utc::now();
+        let record = undo_case(
+            &case_record(false),
+            PunishmentType::Unwarn,
+            performer,
+            "mistake".into(),
+            now,
+        );
+
+        assert_eq!(record.moderator_id, "999");
+        assert_eq!(record.user_id, "111"); // the punished user stays the target
+        assert_eq!(record.kind, PunishmentType::Unwarn);
+        assert_eq!(record.reason, "mistake");
+        assert_eq!(record.created_at, now);
     }
 }
