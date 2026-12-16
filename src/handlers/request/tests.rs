@@ -182,7 +182,7 @@ fn tally_counts_only_the_vote_reactions() {
 async fn opening_a_ticket_tags_the_thread() {
     let handler = handler();
     let opened = handler
-        .open_ticket("forum", "u1", "  need help  ", new_thread("t1"), 0)
+        .open_ticket("u1", "  need help  ", new_thread("t1"), 0)
         .await
         .unwrap();
 
@@ -195,7 +195,7 @@ async fn opening_a_ticket_tags_the_thread() {
 async fn a_second_ticket_is_blocked() {
     let handler = handler();
     let err = handler
-        .open_ticket("forum", "u1", "again", new_thread("t2"), 1)
+        .open_ticket("u1", "again", new_thread("t2"), 1)
         .await
         .unwrap_err();
     assert_eq!(err.kind, ErrorKind::BlockedAction);
@@ -205,7 +205,7 @@ async fn a_second_ticket_is_blocked() {
 async fn opening_rejects_an_invalid_subject() {
     let handler = handler();
     assert!(handler
-        .open_ticket("forum", "u1", "  ", new_thread("t1"), 0)
+        .open_ticket("u1", "  ", new_thread("t1"), 0)
         .await
         .is_err());
 }
@@ -214,7 +214,7 @@ async fn opening_rejects_an_invalid_subject() {
 async fn suggestions_are_tagged_and_rendered() {
     let handler = handler();
     let opened = handler
-        .open_suggestion("forum", "u1", "add dark mode", new_thread("s1"))
+        .open_suggestion("u1", "add dark mode", new_thread("s1"))
         .await
         .unwrap();
 
@@ -230,11 +230,11 @@ async fn suggestions_are_tagged_and_rendered() {
 async fn open_tickets_counts_only_tickets() {
     let handler = handler();
     handler
-        .open_ticket("forum", "u1", "ticket", new_thread("t1"), 0)
+        .open_ticket("u1", "ticket", new_thread("t1"), 0)
         .await
         .unwrap();
     handler
-        .open_suggestion("forum", "u1", "idea", new_thread("s1"))
+        .open_suggestion("u1", "idea", new_thread("s1"))
         .await
         .unwrap();
 

@@ -135,7 +135,6 @@ impl RequestHandler {
     /// it from `list_by_owner` so the rule stays a pure predicate.
     pub async fn open_ticket(
         &self,
-        channel_id: &str,
         owner_id: &str,
         subject: &str,
         thread: NewThread,
@@ -150,32 +149,24 @@ impl RequestHandler {
             ));
         }
 
-        self.open(channel_id, owner_id, subject, thread, RequestKind::Ticket)
+        self.open(owner_id, subject, thread, RequestKind::Ticket)
             .await
     }
 
     /// Open a suggestion thread for a member.
     pub async fn open_suggestion(
         &self,
-        channel_id: &str,
         owner_id: &str,
         subject: &str,
         thread: NewThread,
     ) -> Result<ThreadRecord, BotErr> {
         let subject = validate_subject(subject)?;
-        self.open(
-            channel_id,
-            owner_id,
-            subject,
-            thread,
-            RequestKind::Suggestion,
-        )
-        .await
+        self.open(owner_id, subject, thread, RequestKind::Suggestion)
+            .await
     }
 
     async fn open(
         &self,
-        _channel_id: &str,
         owner_id: &str,
         subject: String,
         thread: NewThread,

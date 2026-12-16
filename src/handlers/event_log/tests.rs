@@ -421,7 +421,7 @@ fn invalid_channel_id_is_a_configuration_error() {
 
 #[test]
 fn invalid_message_id_is_a_configuration_error() {
-    let err = message_from_str("not-a-number").unwrap_err();
+    let err = message_id_from_str("not-a-number").unwrap_err();
     assert_eq!(err.kind, ErrorKind::CorruptedFile);
     assert!(!err.is_user_error());
 }

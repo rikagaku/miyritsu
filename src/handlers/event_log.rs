@@ -197,13 +197,12 @@ fn channel_from_str(channel_id: &str) -> Result<ChannelId, BotErr> {
     })
 }
 
-fn message_from_str(channel_id: &str) -> Result<serenity::all::MessageId, BotErr> {
-    channel_id
-        .parse::<u64>()
+fn message_id_from_str(raw: &str) -> Result<serenity::all::MessageId, BotErr> {
+    raw.parse::<u64>()
         .map(serenity::all::MessageId::new)
         .map_err(|_| {
             BotErr::new(
-                format!("invalid log message id `{channel_id}`"),
+                format!("invalid log message id `{raw}`"),
                 ErrorKind::CorruptedFile,
                 ErrorOrigin::Internal,
             )
@@ -243,7 +242,7 @@ impl LogSink for DiscordLogSink {
         message: &LogMessage,
     ) -> Result<(), BotErr> {
         let channel = channel_from_str(channel_id)?;
-        let message_id = message_from_str(message_id)?;
+        let message_id = message_id_from_str(message_id)?;
 
         channel
             .edit_message(
