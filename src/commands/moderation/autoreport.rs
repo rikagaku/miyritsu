@@ -18,7 +18,7 @@ fn channel_id(id: ChannelId) -> String {
 async fn handler(ctx: Context<'_>) -> Result<PresetHandler, BotErr> {
     let error_msg = t!("use.command.only_server").to_string();
     let guild_id: GuildId = matchs::required_guild_id(&ctx, &error_msg).await?;
-    Ok(PresetHandler::new(
+    Ok(PresetHandler::reports(
         ctx.data().repositories.presets.clone(),
         guild_id.get().to_string(),
     ))

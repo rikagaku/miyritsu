@@ -81,48 +81,63 @@ pub fn validate_name(name: &str) -> Result<(), BotErr> {
     Ok(())
 }
 
-/// Validates and manages autonreport/autoemote presets.
+/// Validates and manages autoreport/autoemote presets.
+///
+/// A handler is **scoped to one [`PresetKind`]** at construction time
+/// (`reports` or `emotes`), and every operation then enforces the kind:
+/// `list`/`find` only see that kind, `create` rejects a mismatched kind,
+/// `edit`/`remove` cannot reach another kind's presets and `revert_report`
+/// refuses to run outside a report handler. Callers never have to remember
+/// to filter by kind (#81).
 pub struct PresetHandler {
     repository: std::sync::Arc<dyn PresetRepository>,
     guild_id: String,
+    kind: PresetKind,
 }
 
 impl PresetHandler {
-    /// Build a handler scoped to a guild.
-    pub fn new(
+    /// A handler scoped to the guild's report presets.
+    pub fn reports(
         repository: std::sync::Arc<dyn PresetRepository>,
         guild_id: impl Into<String>,
     ) -> Self {
         Self {
             repository,
             guild_id: guild_id.into(),
+            kind: PresetKind::Report,
         }
     }
 
-    /// All presets in the guild.
-    pub async fn list(&self) -> Result<Vec<AutoReportPreset>, BotErr> {
-        self.repository.list(&self.guild_id).await
+    /// A handler scoped to the guild's emote presets.
+    pub fn emotes(
+        repository: std::sync::Arc<dyn PresetRepository>,
+        guild_id: impl Into<String>,
+    ) -> Self {
+        Self {
+            repository,
+            guild_id: guild_id.into(),
+            kind: PresetKind::Emote,
+        }
     }
 
-    /// A single preset by name.
-    pub async fn find(&self, name: &str) -> Result<Option<AutoReportPreset>, BotErr> {
+    /// The handler kind's presets in the guild.
+    pub async fn list(&self) -> Result<Vec<AutoReportPreset>, BotErr> {
         Ok(self
             .repository
             .list(&self.guild_id)
+            .await?
+            .into_iter()
+            .filter(|preset| preset.kind == self.kind)
+            .collect())
+    }
+
+    /// A single preset of this handler's kind, by name.
+    pub async fn find(&self, name: &str) -> Result<Option<AutoReportPreset>, BotErr> {
+        Ok(self
+            .list()
             .await?
             .into_iter()
             .find(|preset| preset.name == name))
-    }
-
-    /// Presets of a given kind (report or emote).
-    pub async fn list_kind(&self, kind: PresetKind) -> Result<Vec<AutoReportPreset>, BotErr> {
-        Ok(self
-            .repository
-            .list(&self.guild_id)
-            .await?
-            .into_iter()
-            .filter(|preset| preset.kind == kind)
-            .collect())
     }
 
     /// The report preset that watches `chat_id`, if any.
@@ -140,6 +155,13 @@ impl PresetHandler {
 
     /// Validate and persist a new preset.
     pub async fn create(&self, new: NewPreset) -> Result<AutoReportPreset, BotErr> {
+        if new.kind != self.kind {
+            return Err(BotErr::user(
+                format!("this handler only creates {} presets", self.kind),
+                ErrorKind::InvalidValue,
+            ));
+        }
+
         validate_name(&new.name)?;
 
         // A report preset must publish to a channel other than the one it
@@ -153,7 +175,11 @@ impl PresetHandler {
             ));
         }
 
-        if self.find(&new.name).await?.is_some() {
+        // Names are unique per guild across kinds (the schema constraint is
+        // `(guild_id, name)`), so the duplicate check looks at every preset
+        // to give a friendly error instead of a UNIQUE violation.
+        let all = self.repository.list(&self.guild_id).await?;
+        if all.iter().any(|preset| preset.name == new.name) {
             return Err(BotErr::user(
                 format!("a preset named `{}` already exists", new.name),
                 ErrorKind::AlreadyExists,
@@ -164,7 +190,7 @@ impl PresetHandler {
             id: uuid::Uuid::new_v4().to_string(),
             guild_id: self.guild_id.clone(),
             name: new.name,
-            kind: new.kind,
+            kind: self.kind,
             chat_id: new.chat_id,
             log_chat_id: new.log_chat_id,
             emoji: new.emoji,
@@ -194,9 +220,13 @@ impl PresetHandler {
     }
 
     /// Validate a rename: the name must be well formed and unused.
+    ///
+    /// Names are unique per guild across kinds, so the check looks at every
+    /// preset (the schema constraint is `(guild_id, name)`).
     async fn ensure_rename_is_free(&self, current: &str, new_name: &str) -> Result<(), BotErr> {
         validate_name(new_name)?;
-        if new_name != current && self.find(new_name).await?.is_some() {
+        let all = self.repository.list(&self.guild_id).await?;
+        if new_name != current && all.iter().any(|preset| preset.name == new_name) {
             return Err(BotErr::user(
                 format!("a preset named `{new_name}` already exists"),
                 ErrorKind::AlreadyExists,
@@ -218,9 +248,18 @@ impl PresetHandler {
 
     /// Undo a report so the message can be reported again.
     ///
+    /// Only report presets keep a report list; an emote handler refuses.
+    ///
     /// Returns `true` when the message was reported and is now open again,
     /// `false` when it was not in the preset's report list.
     pub async fn revert_report(&self, name: &str, message_id: &str) -> Result<bool, BotErr> {
+        if self.kind != PresetKind::Report {
+            return Err(BotErr::user(
+                "only report presets have reports to revert",
+                ErrorKind::InvalidValue,
+            ));
+        }
+
         self.find(name).await?.ok_or_else(|| {
             BotErr::user(
                 format!("preset `{name}` was not found"),
@@ -307,18 +346,27 @@ mod tests {
     }
 
     fn seeded(names: &[&str]) -> (PresetHandler, std::sync::Arc<FakePresets>) {
+        scoped(PresetKind::Report, names)
+    }
+
+    /// A handler scoped to `kind`, over a store pre-seeded with report
+    /// presets named after `names`.
+    fn scoped(kind: PresetKind, names: &[&str]) -> (PresetHandler, std::sync::Arc<FakePresets>) {
         let repository = std::sync::Arc::new(FakePresets::default());
         for name in names {
             repository.stored.lock().unwrap().push(preset(name));
         }
-        let handler = PresetHandler::new(repository.clone(), "g");
+        let handler = match kind {
+            PresetKind::Report => PresetHandler::reports(repository.clone(), "g"),
+            PresetKind::Emote => PresetHandler::emotes(repository.clone(), "g"),
+        };
         (handler, repository)
     }
 
-    fn new_preset(kind: PresetKind, chat: &str, log: &str) -> NewPreset {
+    fn new_preset(kind: PresetKind, name: &str, chat: &str, log: &str) -> NewPreset {
         NewPreset {
             kind,
-            name: "fresh".into(),
+            name: name.into(),
             chat_id: chat.into(),
             log_chat_id: log.into(),
             emoji: "⭐".into(),
@@ -331,10 +379,10 @@ mod tests {
     async fn emote_presets_may_reuse_the_watched_channel() {
         // #75: autoemote has no report channel at all, so the watched
         // channel is reused and creation must not be rejected.
-        let (handler, _) = seeded(&[]);
+        let (handler, _) = scoped(PresetKind::Emote, &[]);
 
         let created = handler
-            .create(new_preset(PresetKind::Emote, "1", "1"))
+            .create(new_preset(PresetKind::Emote, "fresh", "1", "1"))
             .await
             .unwrap();
 
@@ -348,17 +396,123 @@ mod tests {
 
         // Equal channels are a report-only violation.
         let err = handler
-            .create(new_preset(PresetKind::Report, "1", "1"))
+            .create(new_preset(PresetKind::Report, "fresh", "1", "1"))
             .await
             .unwrap_err();
         assert_eq!(err.kind, ErrorKind::InvalidValue);
 
         // A distinct report channel is accepted.
         let created = handler
-            .create(new_preset(PresetKind::Report, "1", "2"))
+            .create(new_preset(PresetKind::Report, "fresh", "1", "2"))
             .await
             .unwrap();
         assert_eq!(created.log_chat_id, "2");
+    }
+
+    #[tokio::test]
+    async fn listing_is_scoped_to_the_handler_kind() {
+        // #81: /autoreport list must never show emote presets and vice
+        // versa, structurally — each handler sees only its kind.
+        let repository = std::sync::Arc::new(FakePresets::default());
+        repository.stored.lock().unwrap().push(preset("report-x"));
+        let mut emote = preset("emote-x");
+        emote.kind = PresetKind::Emote;
+        repository.stored.lock().unwrap().push(emote);
+
+        let reports = PresetHandler::reports(repository.clone(), "g");
+        assert_eq!(reports.kind, PresetKind::Report);
+        let listed = reports.list().await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].name, "report-x");
+
+        let emotes = PresetHandler::emotes(repository, "g");
+        assert_eq!(emotes.kind, PresetKind::Emote);
+        let listed = emotes.list().await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].name, "emote-x");
+    }
+
+    #[tokio::test]
+    async fn create_rejects_a_mismatched_kind() {
+        let (emotes, _) = scoped(PresetKind::Emote, &[]);
+
+        let err = emotes
+            .create(new_preset(PresetKind::Report, "fresh", "1", "2"))
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::InvalidValue);
+
+        // The matching kind goes through.
+        emotes
+            .create(new_preset(PresetKind::Emote, "fresh", "1", "1"))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_handler_cannot_reach_another_kinds_presets() {
+        let repository = std::sync::Arc::new(FakePresets::default());
+        repository.stored.lock().unwrap().push(preset("mine"));
+
+        let emotes = PresetHandler::emotes(repository.clone(), "g");
+        assert_eq!(emotes.find("mine").await.unwrap(), None);
+        assert_eq!(
+            emotes.remove("mine").await.unwrap_err().kind,
+            ErrorKind::NotFound
+        );
+        assert_eq!(
+            emotes
+                .edit("mine", PresetEdit::default())
+                .await
+                .unwrap_err()
+                .kind,
+            ErrorKind::NotFound
+        );
+        // Reverting a report is a report-only operation.
+        assert_eq!(
+            emotes.revert_report("mine", "m1").await.unwrap_err().kind,
+            ErrorKind::InvalidValue
+        );
+
+        // The report handler still reaches it, and reverting works.
+        let reports = PresetHandler::reports(repository, "g");
+        assert!(reports.find("mine").await.unwrap().is_some());
+        assert!(!reports.revert_report("mine", "m1").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn names_are_unique_across_kinds() {
+        // The schema constrains `(guild_id, name)` regardless of kind, so
+        // the duplicate check must look at every preset for a friendly
+        // error instead of a UNIQUE violation.
+        let repository = std::sync::Arc::new(FakePresets::default());
+        repository.stored.lock().unwrap().push(preset("taken")); // a report preset
+
+        let emotes = PresetHandler::emotes(repository.clone(), "g");
+        emotes
+            .create(new_preset(PresetKind::Emote, "free", "1", "1"))
+            .await
+            .unwrap();
+
+        let err = emotes
+            .create(new_preset(PresetKind::Emote, "taken", "1", "1"))
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::AlreadyExists);
+
+        // Renaming an emote preset into a report preset's name is rejected
+        // by the rename check as well.
+        let err = emotes
+            .edit(
+                "free",
+                PresetEdit {
+                    new_name: Some("taken".into()),
+                    ..PresetEdit::default()
+                },
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::AlreadyExists);
     }
 
     #[tokio::test]

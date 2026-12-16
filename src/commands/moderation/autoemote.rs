@@ -18,7 +18,7 @@ fn channel_id(id: ChannelId) -> String {
 async fn handler(ctx: Context<'_>) -> Result<PresetHandler, BotErr> {
     let error_msg = t!("use.command.only_server").to_string();
     let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
-    Ok(PresetHandler::new(
+    Ok(PresetHandler::emotes(
         ctx.data().repositories.presets.clone(),
         guild_id.get().to_string(),
     ))
@@ -169,7 +169,7 @@ pub async fn list(
     matchs::ephemeral(&ctx, ephemeral).await?;
     let handler = handler(ctx).await?;
 
-    let presets = handler.list_kind(PresetKind::Emote).await?;
+    let presets = handler.list().await?;
     ctx.send(poise::CreateReply::default().embed(describe(&presets)))
         .await?;
     Ok(())
