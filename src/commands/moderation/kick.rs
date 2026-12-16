@@ -4,19 +4,27 @@ use serenity::all::{GuildId, User};
 use crate::{
     db::domain::PunishmentType,
     handlers::{error::BotErr, punishment::PunishmentHandler},
-    utils, BotData,
+    utils::matchs,
+    BotData,
 };
 
-/// Record a kick case. Returns nothing on success.
+/// Kick the member and record a case. Returns the case number.
+///
+/// The Discord side runs first (like ban and mute): a member who could not
+/// be kicked must not get a recorded case.
 pub async fn action(
     ctx: Context<'_, BotData, BotErr>,
     guild_id: GuildId,
-    user: User,
+    user: &User,
     reason: String,
-) -> Result<(), BotErr> {
-    let handler = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone());
+) -> Result<i64, BotErr> {
+    // #84: the port left the Discord side out; the member is removed here,
+    // before anything is recorded.
+    guild_id
+        .kick_with_reason(ctx.http(), user.id, &reason)
+        .await?;
 
-    let case = handler
+    let case = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone())
         .add(
             user.id,
             ctx.author().id,
@@ -42,25 +50,26 @@ pub async fn action(
     )
     .await;
 
-    Ok(())
+    Ok(case.case)
 }
 
 /// Kick a user and specify a reason!
-#[poise::command(slash_command)]
+#[poise::command(slash_command, guild_only)]
 pub async fn kick(
     ctx: Context<'_, BotData, BotErr>,
-    user: User,
-    reason: String,
-    ephemeral: Option<bool>,
+    #[description = "Who do you want to kick?"] user: User,
+    #[description = "Why kick them?"] reason: String,
+    #[description = "Hide the reply?"] ephemeral: Option<bool>,
 ) -> Result<(), BotErr> {
-    utils::matchs::ephemeral(&ctx, ephemeral).await?;
+    matchs::ephemeral(&ctx, ephemeral).await?;
 
     let error_msg = t!("use.command.only_server").to_string();
-    let guild_id = utils::matchs::required_guild_id(&ctx, &error_msg).await?;
+    let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
 
-    action(ctx, guild_id, user, reason).await?;
+    let case = action(ctx, guild_id, &user, reason).await?;
 
-    ctx.say(t!("reply.kick.success")).await?;
+    ctx.say(t!("reply.punishment.success", case = case, action = "kick"))
+        .await?;
 
     Ok(())
 }
