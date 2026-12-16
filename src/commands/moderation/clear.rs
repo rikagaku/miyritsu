@@ -112,7 +112,7 @@ pub async fn execute(
 }
 
 /// Delete recent messages from a user in this channel.
-#[poise::command(slash_command, guild_only, required_permissions = "MANAGE_MESSAGES")]
+#[poise::command(slash_command, guild_only)]
 pub async fn clear(
     ctx: Context<'_>,
     #[description = "Whose messages to delete"] user: serenity::User,

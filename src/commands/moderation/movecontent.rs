@@ -150,7 +150,7 @@ async fn confirm(
 }
 
 /// Move the content of a channel into another one.
-#[poise::command(slash_command, guild_only, required_permissions = "ADMINISTRATOR")]
+#[poise::command(slash_command, guild_only)]
 pub async fn movecontent(
     ctx: Context<'_>,
     #[description = "Channel to move content from"] origin: serenity::GuildChannel,

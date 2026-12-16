@@ -8,14 +8,7 @@ use crate::{
 };
 
 /// Apply a temporary preventive timeout and record the case.
-#[poise::command(
-    prefix_command,
-    slash_command,
-    user_cooldown = "2",
-    track_edits,
-    guild_only,
-    required_permissions = "MODERATE_MEMBERS"
-)]
+#[poise::command(slash_command, user_cooldown = "2", guild_only)]
 pub async fn prevent(
     ctx: Context<'_>,
     #[description = "User to prevent"] user: serenity::User,

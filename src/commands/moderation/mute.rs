@@ -55,7 +55,7 @@ pub async fn action(
 }
 
 /// Mute a user for a given limit and reason.
-#[poise::command(slash_command, guild_only, required_permissions = "MODERATE_MEMBERS")]
+#[poise::command(slash_command, guild_only)]
 pub async fn mute(
     ctx: Context<'_, BotData, BotErr>,
     #[description = "Who do you want to mute?"] user: User,

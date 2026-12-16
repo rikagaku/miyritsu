@@ -164,7 +164,7 @@ pub async fn list(
 }
 
 /// Reopen a reported message so it can be reported again.
-#[poise::command(slash_command, guild_only, required_permissions = "MODERATE_MEMBERS")]
+#[poise::command(slash_command, guild_only)]
 pub async fn revert(
     ctx: Context<'_>,
     #[description = "Preset name"] name: String,

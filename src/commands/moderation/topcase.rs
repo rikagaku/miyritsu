@@ -28,7 +28,7 @@ pub async fn topcase(_ctx: Context<'_>) -> Result<(), BotErr> {
 }
 
 /// Open a topcase thread for a topic.
-#[poise::command(slash_command, guild_only, required_permissions = "MODERATE_MEMBERS")]
+#[poise::command(slash_command, guild_only)]
 pub async fn open(
     ctx: Context<'_>,
     #[description = "Forum channel that hosts the topcase"] forum: serenity::GuildChannel,
@@ -97,7 +97,7 @@ pub async fn view(
 }
 
 /// Attach a case to a topic.
-#[poise::command(slash_command, guild_only, required_permissions = "MODERATE_MEMBERS")]
+#[poise::command(slash_command, guild_only)]
 pub async fn assign(
     ctx: Context<'_>,
     #[description = "Case number"] case: i64,
@@ -115,7 +115,7 @@ pub async fn assign(
 }
 
 /// Rename a topcase thread.
-#[poise::command(slash_command, guild_only, required_permissions = "MODERATE_MEMBERS")]
+#[poise::command(slash_command, guild_only)]
 pub async fn rename(
     ctx: Context<'_>,
     #[description = "Forum channel hosting the topcase"] forum: serenity::GuildChannel,
@@ -139,7 +139,7 @@ pub async fn rename(
 }
 
 /// Archive a topcase.
-#[poise::command(slash_command, guild_only, required_permissions = "MODERATE_MEMBERS")]
+#[poise::command(slash_command, guild_only)]
 pub async fn archive(
     ctx: Context<'_>,
     #[description = "Forum channel hosting the topcase"] forum: serenity::GuildChannel,
@@ -161,7 +161,7 @@ pub async fn archive(
 }
 
 /// Lock a topcase.
-#[poise::command(slash_command, guild_only, required_permissions = "MODERATE_MEMBERS")]
+#[poise::command(slash_command, guild_only)]
 pub async fn lock(
     ctx: Context<'_>,
     #[description = "Forum channel hosting the topcase"] forum: serenity::GuildChannel,

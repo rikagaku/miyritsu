@@ -47,7 +47,7 @@ pub async fn action(
 }
 
 /// Warn a user with a reason.
-#[poise::command(slash_command, guild_only, required_permissions = "MODERATE_MEMBERS")]
+#[poise::command(slash_command, guild_only)]
 pub async fn warn(
     ctx: Context<'_, BotData, BotErr>,
     #[description = "Who do you want to warn?"] user: User,

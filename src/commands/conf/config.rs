@@ -83,7 +83,7 @@ pub fn describe_log_channel(channel_id: Option<&str>) -> String {
 }
 
 /// Choose where the bot publishes log events for this guild.
-#[poise::command(slash_command, guild_only, required_permissions = "ADMINISTRATOR")]
+#[poise::command(slash_command, guild_only)]
 pub async fn log_channel(
     ctx: Context<'_>,
     #[description = "Channel to publish log events to"] channel: serenity::GuildChannel,
@@ -111,7 +111,7 @@ pub async fn log_channel(
 }
 
 /// Change which roles may run a command.
-#[poise::command(slash_command, guild_only, required_permissions = "ADMINISTRATOR")]
+#[poise::command(slash_command, guild_only)]
 pub async fn command_permissions(
     ctx: Context<'_>,
     #[description = "Command name"] command: String,

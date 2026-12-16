@@ -29,6 +29,11 @@ pub type Context<'a> = poise::Context<'a, BotData, BotErr>;
 rust_i18n::i18n!();
 
 /// Authorization check shared by every command.
+///
+/// The whole decision lives in `handlers::authorization`, where the
+/// developer bypass (#71) runs before any other rule; see that module's
+/// documentation for why the Discord permission requirements moved out of
+/// the `required_permissions` annotations.
 async fn command_check(ctx: poise::Context<'_, BotData, BotErr>) -> Result<bool, BotErr> {
     let Some(guild_id) = ctx.guild_id() else {
         return Ok(true);
@@ -37,29 +42,35 @@ async fn command_check(ctx: poise::Context<'_, BotData, BotErr>) -> Result<bool,
         return Ok(true);
     };
 
-    let is_admin = member
-        .permissions
-        .map(|p| p.administrator())
-        .unwrap_or(false);
     let roles: Vec<String> = member.roles.iter().map(|r| r.get().to_string()).collect();
+    let root_command = ctx
+        .parent_commands()
+        .first()
+        .map(|command| command.name.as_str())
+        .unwrap_or(ctx.command().name.as_str());
 
     // Scope the lock so the guard never crosses an await point.
-    let allowed = {
+    let decision = {
         let permissions = ctx.data().permissions.clone();
         let permissions = permissions.read().unwrap_or_else(|e| e.into_inner());
-        permissions.is_allowed(
-            &guild_id.get().to_string(),
-            &ctx.command().name,
+        handlers::authorization::authorize(
+            ctx.data().developer_id,
+            ctx.author().id,
+            Some(guild_id.get()),
+            member.permissions,
             &roles,
-            is_admin,
+            root_command,
+            ctx.command().name.as_str(),
+            &permissions,
         )
     };
 
-    if !allowed {
+    if decision == handlers::authorization::Decision::Deny {
         let _ = ctx.say(t!("reply.permission.denied").to_string()).await;
+        return Ok(false);
     }
 
-    Ok(allowed)
+    Ok(true)
 }
 
 /// Register commands with Discord (in the dev guild, or globally).
@@ -152,10 +163,6 @@ fn build_framework(
     poise::Framework::<BotData, BotErr>::builder()
         .options(poise::FrameworkOptions {
             commands,
-            prefix_options: poise::PrefixFrameworkOptions {
-                prefix: Some("f.".to_string()),
-                ..Default::default()
-            },
             event_handler: |ctx, event, framework, _err| {
                 Box::pin(async move {
                     let data = framework.user_data().await;

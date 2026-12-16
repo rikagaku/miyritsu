@@ -25,12 +25,16 @@ Create a `.env` file in the project root (see `.env.example`):
 TOKEN=your_bot_token
 CLIENT_ID=your_application_id
 GUILD_ID=your_development_guild_id    # optional: registers commands in this guild
-DEVELOPER_ID=your_user_id             # optional: receives error reports via DM
+DEVELOPER_ID=your_user_id             # optional: absolute bot control; also receives error reports via DM
 DATABASE_URL=sqlite://miyritsu.db
 PERMISSIONS_FILE=permissions.json
 ```
 
 Per-command permissions for each guild live in `permissions.json`.
+
+`DEVELOPER_ID` gives that user absolute control of the bot: every command
+in every guild, bypassing `permissions.json` and Discord permission
+requirements. A missing, invalid or ordinary id grants nothing.
 
 ## 🛠️ Development
 

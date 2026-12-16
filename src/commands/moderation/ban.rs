@@ -53,7 +53,7 @@ pub async fn action(
 }
 
 /// Ban a user for a given limit and reason.
-#[poise::command(slash_command, guild_only, required_permissions = "BAN_MEMBERS")]
+#[poise::command(slash_command, guild_only)]
 pub async fn ban(
     ctx: Context<'_, BotData, BotErr>,
     #[description = "Who do you want to ban?"] user: User,
