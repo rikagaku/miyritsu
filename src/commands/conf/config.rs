@@ -612,18 +612,28 @@ pub async fn permissions(
 #[poise::command(
     slash_command,
     guild_only,
-    subcommands("command_permissions", "log_channel", "permissions")
+    subcommands("command_permissions", "log_channel", "pearl_channel", "permissions")
 )]
 pub async fn config(_ctx: Context<'_>) -> Result<(), BotErr> {
     Ok(())
 }
 
-/// Human-readable rendering of a configured log channel.
-pub fn describe_log_channel(channel_id: Option<&str>) -> String {
+/// Human-readable rendering of a configured channel (`<#id>` / `disabled`).
+pub fn describe_channel(channel_id: Option<&str>) -> String {
     match channel_id {
         Some(id) => format!("<#{id}>"),
         None => "`disabled`".to_string(),
     }
+}
+
+/// Human-readable rendering of a configured log channel.
+pub fn describe_log_channel(channel_id: Option<&str>) -> String {
+    describe_channel(channel_id)
+}
+
+/// Human-readable rendering of the configured pearl channel (#76).
+pub fn describe_pearl_channel(channel_id: Option<&str>) -> String {
+    describe_channel(channel_id)
 }
 
 /// Choose where the bot publishes log events for this guild.
@@ -648,6 +658,34 @@ pub async fn log_channel(
     ctx.say(t!(
         "reply.config.log_channel",
         channel = describe_log_channel(Some(&channel_id))
+    ))
+    .await?;
+
+    Ok(())
+}
+
+/// Choose where the bot picks pearls from for this guild (#76).
+#[poise::command(slash_command, guild_only)]
+pub async fn pearl_channel(
+    ctx: Context<'_>,
+    #[description = "Channel that holds the community's memes"] channel: serenity::GuildChannel,
+    #[description = "Hide the reply?"] ephemeral: Option<bool>,
+) -> Result<(), BotErr> {
+    matchs::ephemeral(&ctx, ephemeral).await?;
+
+    let error_msg = t!("use.command.only_server").to_string();
+    let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
+
+    let channel_id = channel.id.get().to_string();
+    ctx.data()
+        .repositories
+        .guilds
+        .set_pearl_channel(&guild_id.get().to_string(), Some(&channel_id))
+        .await?;
+
+    ctx.say(t!(
+        "reply.config.pearl_channel",
+        channel = describe_pearl_channel(Some(&channel_id))
     ))
     .await?;
 

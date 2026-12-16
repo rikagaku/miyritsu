@@ -14,6 +14,7 @@ impl GuildRepository for FakeGuilds {
             id: id.to_string(),
             name: name.to_string(),
             log_channel_id: None,
+            pearl_channel_id: None,
         })
     }
 
@@ -22,6 +23,10 @@ impl GuildRepository for FakeGuilds {
     }
 
     async fn set_log_channel(&self, _id: &str, _channel_id: Option<&str>) -> Result<(), BotErr> {
+        Ok(())
+    }
+
+    async fn set_pearl_channel(&self, _id: &str, _channel_id: Option<&str>) -> Result<(), BotErr> {
         Ok(())
     }
 }
@@ -40,6 +45,10 @@ impl GuildRepository for BrokenGuilds {
     }
 
     async fn set_log_channel(&self, _id: &str, _channel_id: Option<&str>) -> Result<(), BotErr> {
+        Err(BotErr::internal("boom", ErrorKind::Other))
+    }
+
+    async fn set_pearl_channel(&self, _id: &str, _channel_id: Option<&str>) -> Result<(), BotErr> {
         Err(BotErr::internal("boom", ErrorKind::Other))
     }
 }
@@ -166,6 +175,7 @@ fn guild_with_channel(channel: Option<&str>) -> FakeGuilds {
             id: "g".into(),
             name: "Guild".into(),
             log_channel_id: channel.map(str::to_string),
+            pearl_channel_id: None,
         }),
     }
 }

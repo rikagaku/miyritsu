@@ -144,6 +144,10 @@ reply.config.log_channel:
     en: "Log events will be published to %{channel}."
     pt-BR: "Os eventos de log serão publicados em %{channel}."
 
+reply.config.pearl_channel:
+    en: "Pearls will be picked from %{channel}."
+    pt-BR: "As pérolas serão coletadas de %{channel}."
+
 reply.autoemote.created:
     en: "Autoemote preset `%{name}` created."
     pt-BR: "Preset de autoemote `%{name}` criado."
@@ -212,6 +216,9 @@ reply.topcase.renamed:
 reply.pearl.empty:
     en: "That channel has no pearl to show yet."
     pt-BR: "Esse canal ainda não tem nenhuma pérola para mostrar."
+reply.pearl.no_channel:
+    en: "No pearl channel is configured for this server; run /config pearl_channel first."
+    pt-BR: "Nenhum canal de pérolas está configurado para este servidor; use /config canal-de-pérolas primeiro."
 reply.ticket.opened:
     en: "Ticket **%{subject}** opened."
     pt-BR: "Ticket **%{subject}** aberto."

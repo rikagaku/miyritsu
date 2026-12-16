@@ -37,6 +37,7 @@ pub fn discord_requirements(path: &str) -> Permissions {
         "movecontent"
         | "config.log_channel"
         | "config.command_permissions"
+        | "config.pearl_channel"
         | "config.permissions" => Permissions::ADMINISTRATOR,
         _ => Permissions::empty(),
     }
@@ -261,6 +262,7 @@ mod tests {
             ("config", "log_channel", P::ADMINISTRATOR),
             ("config", "command_permissions", P::ADMINISTRATOR),
             ("config", "permissions", P::ADMINISTRATOR),
+            ("config", "pearl_channel", P::ADMINISTRATOR),
         ];
 
         for (root, leaf, expected) in cases {

@@ -104,6 +104,8 @@ pub struct Guild {
     pub name: String,
     /// Channel where log events are published, when configured.
     pub log_channel_id: Option<String>,
+    /// The community's pearl channel, when configured (#76).
+    pub pearl_channel_id: Option<String>,
 }
 
 /// A Discord user known to the bot.

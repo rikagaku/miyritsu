@@ -8,9 +8,10 @@
 -- statement or as a leading comment of the file.
 
 CREATE TABLE IF NOT EXISTS guilds (
-    id              TEXT PRIMARY KEY,
-    name            TEXT NOT NULL,
-    log_channel_id  TEXT -- nullable: guilds without a log channel
+    id               TEXT PRIMARY KEY,
+    name             TEXT NOT NULL,
+    log_channel_id   TEXT, -- nullable: guilds without a log channel
+    pearl_channel_id TEXT -- nullable: guilds without a pearl channel (#76)
 );
 
 CREATE TABLE IF NOT EXISTS users (

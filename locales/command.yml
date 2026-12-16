@@ -470,6 +470,25 @@ command.config.log_channel.ephemeral.description:
     en: "Hide the reply?"
     pt-BR: "Esconder a resposta?"
 
+command.config.pearl_channel.name:
+    en: "pearl-channel"
+    pt-BR: "canal-de-pérolas"
+command.config.pearl_channel.description:
+    en: "Choose where /pearl picks memes from."
+    pt-BR: "Escolhe de onde o /pearl pega os memes."
+command.config.pearl_channel.channel.name:
+    en: "channel"
+    pt-BR: "canal"
+command.config.pearl_channel.channel.description:
+    en: "Channel that holds the community's memes."
+    pt-BR: "Canal onde a comunidade solta os memes."
+command.config.pearl_channel.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.config.pearl_channel.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
 command.autoemote.name:
     en: "autoemote"
     pt-BR: "autoemoji"

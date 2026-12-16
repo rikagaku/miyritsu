@@ -316,6 +316,49 @@ async fn guild_log_channel_is_stored_and_cleared() {
 }
 
 #[tokio::test]
+async fn guild_pearl_channel_is_stored_and_cleared() {
+    // #76: /config pearl_channel persists the community's meme channel.
+    use crate::db::repository::GuildRepository;
+    use crate::db::sqlite::SqliteGuildRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let guilds = SqliteGuildRepository::new(pool);
+
+    guilds.upsert("g1", "Guild").await.unwrap();
+    let guild = guilds.find("g1").await.unwrap().unwrap();
+    assert_eq!(guild.pearl_channel_id, None);
+
+    guilds.set_pearl_channel("g1", Some("555")).await.unwrap();
+    let guild = guilds.find("g1").await.unwrap().unwrap();
+    assert_eq!(guild.pearl_channel_id.as_deref(), Some("555"));
+
+    // The log channel is untouched by the pearl change.
+    assert_eq!(guild.log_channel_id, None);
+
+    guilds.set_pearl_channel("g1", None).await.unwrap();
+    let guild = guilds.find("g1").await.unwrap().unwrap();
+    assert_eq!(guild.pearl_channel_id, None);
+}
+
+#[tokio::test]
+async fn setting_a_pearl_channel_creates_an_unknown_guild() {
+    // The command may run before the guild was registered at boot.
+    use crate::db::repository::GuildRepository;
+    use crate::db::sqlite::SqliteGuildRepository;
+
+    let pool = connect("sqlite::memory:").await.expect("in-memory db");
+    let guilds = SqliteGuildRepository::new(pool);
+
+    guilds
+        .set_pearl_channel("g-new", Some("555"))
+        .await
+        .expect("set_pearl_channel must ensure the guild first");
+
+    let guild = guilds.find("g-new").await.unwrap().unwrap();
+    assert_eq!(guild.pearl_channel_id.as_deref(), Some("555"));
+}
+
+#[tokio::test]
 async fn setting_a_log_channel_creates_an_unknown_guild() {
     // The command may run before the guild was registered at boot.
     use crate::db::repository::GuildRepository;
@@ -476,6 +519,57 @@ async fn connects_to_a_database_created_before_the_log_column() {
     assert_eq!(
         guilds.find("g1").await.unwrap().unwrap().log_channel_id,
         Some("900".to_string())
+    );
+
+    let _ = std::fs::remove_file(&path);
+}
+
+#[tokio::test]
+async fn connects_to_a_database_created_before_the_pearl_column() {
+    // #76: the same migration logic must add pearl_channel_id to a guilds
+    // table from before the feature existed.
+    use crate::db::repository::GuildRepository;
+    use crate::db::sqlite::SqliteGuildRepository;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    let path = std::env::temp_dir().join(format!(
+        "miyritsu-pearl-migrate-{}-{}.db",
+        std::process::id(),
+        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+    ));
+    let url = format!("sqlite://{}", path.display());
+
+    // Create the pre-#76 shape: guilds without pearl_channel_id.
+    {
+        let old = SqlitePoolOptions::new()
+            .connect(&format!("{url}?mode=rwc"))
+            .await
+            .expect("legacy db");
+        sqlx::query(
+            "CREATE TABLE guilds (id TEXT PRIMARY KEY, name TEXT NOT NULL, log_channel_id TEXT)",
+        )
+        .execute(&old)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO guilds (id, name, log_channel_id) VALUES ('g1', 'Old', '900')")
+            .execute(&old)
+            .await
+            .unwrap();
+        old.close().await;
+    }
+
+    let pool = connect(&url).await.expect("migrated db");
+    let guilds = SqliteGuildRepository::new(pool);
+
+    // The row survived, kept its log channel and gained a (null) pearl column.
+    let guild = guilds.find("g1").await.unwrap().unwrap();
+    assert_eq!(guild.log_channel_id.as_deref(), Some("900"));
+    assert_eq!(guild.pearl_channel_id, None);
+
+    guilds.set_pearl_channel("g1", Some("555")).await.unwrap();
+    assert_eq!(
+        guilds.find("g1").await.unwrap().unwrap().pearl_channel_id,
+        Some("555".to_string())
     );
 
     let _ = std::fs::remove_file(&path);

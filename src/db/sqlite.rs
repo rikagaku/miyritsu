@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
 use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
+use std::path::PathBuf;
 
 use super::domain::{
     AutoReportPreset, CaseMessage, CommandPermission, Feedback, Guild, NewFeedback, NewPunishment,
@@ -34,8 +35,52 @@ fn ensure_create_if_missing(url: &str) -> String {
     format!("{url}{separator}mode=rwc")
 }
 
+/// Extract the filesystem path from a SQLite connection URL.
+///
+/// Returns `None` for in-memory databases and non-file URLs.
+fn sqlite_file_path(url: &str) -> Option<PathBuf> {
+    if url.contains(":memory:") {
+        return None;
+    }
+    let path_part = url.split('?').next().unwrap_or(url);
+    let raw = path_part
+        .strip_prefix("sqlite://")
+        .or_else(|| path_part.strip_prefix("sqlite:"))?;
+    if raw.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(raw))
+}
+
+/// Create the database's parent directory if it does not exist.
+///
+/// `create_if_missing` creates the file, not missing directories; a path
+/// like `/home/discloud/miyritsu.db` otherwise fails with SQLite error 14.
+fn ensure_parent_directory(url: &str) -> Result<(), BotErr> {
+    let Some(path) = sqlite_file_path(url) else {
+        return Ok(());
+    };
+    let Some(parent) = path.parent() else {
+        return Ok(());
+    };
+    if parent.as_os_str().is_empty() || parent.exists() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(parent).map_err(|e| {
+        BotErr::new(
+            format!(
+                "failed to create database directory {}: {e}",
+                parent.display()
+            ),
+            ErrorKind::Other,
+            crate::handlers::error::ErrorOrigin::External,
+        )
+    })
+}
+
 /// Open the SQLite pool, apply PRAGMAs and create the schema.
 pub async fn connect(url: &str) -> Result<SqlitePool, BotErr> {
+    ensure_parent_directory(url)?;
     let url = ensure_create_if_missing(url);
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
@@ -72,28 +117,39 @@ pub async fn connect(url: &str) -> Result<SqlitePool, BotErr> {
         })?;
     }
 
-    migrate_log_channel(&pool).await?;
+    migrate_guild_columns(&pool).await?;
 
     Ok(pool)
 }
 
-/// Add `guilds.log_channel_id` to databases created before the column existed.
+/// Add nullable channel columns to guilds created before they existed.
 ///
 /// `CREATE TABLE IF NOT EXISTS` does not alter an existing table, so a
-/// database from an older version would miss the column.
-async fn migrate_log_channel(pool: &SqlitePool) -> Result<(), BotErr> {
+/// database from an older version would miss the columns.
+async fn migrate_guild_columns(pool: &SqlitePool) -> Result<(), BotErr> {
+    const GUILD_COLUMNS: [(&str, &str); 2] = [
+        (
+            "log_channel_id",
+            "ALTER TABLE guilds ADD COLUMN log_channel_id TEXT",
+        ),
+        (
+            "pearl_channel_id",
+            "ALTER TABLE guilds ADD COLUMN pearl_channel_id TEXT",
+        ),
+    ];
+
     let columns = sqlx::query("PRAGMA table_info(guilds)")
         .fetch_all(pool)
         .await?;
 
-    let has_column = columns
-        .iter()
-        .any(|row| row.get::<String, _>("name") == "log_channel_id");
+    for (name, migration) in GUILD_COLUMNS {
+        let has_column = columns
+            .iter()
+            .any(|row| row.get::<String, _>("name") == name);
 
-    if !has_column {
-        sqlx::query("ALTER TABLE guilds ADD COLUMN log_channel_id TEXT")
-            .execute(pool)
-            .await?;
+        if !has_column {
+            sqlx::query(migration).execute(pool).await?;
+        }
     }
 
     Ok(())

@@ -120,16 +120,49 @@ async fn recent_messages(
         .map_err(BotErr::from)
 }
 
-/// `/pearl <channel>`
+/// `/pearl [channel]`
+///
+/// Without a channel, the guild's configured pearl channel is used (see
+/// `/config pearl_channel`, #76).
 #[poise::command(slash_command, guild_only)]
 pub async fn pearl(
     ctx: Context<'_>,
-    #[description = "Channel that holds the community's memes"] channel: serenity::GuildChannel,
+    #[description = "Channel that holds the community's memes"] channel: Option<
+        serenity::GuildChannel,
+    >,
     #[description = "Hide the reply?"] ephemeral: Option<bool>,
 ) -> Result<(), BotErr> {
     matchs::ephemeral(&ctx, ephemeral).await?;
 
-    let messages = recent_messages(ctx.http(), channel.id).await?;
+    let channel = match channel {
+        Some(channel) => channel.id,
+        None => {
+            let error_msg = t!("use.command.only_server").to_string();
+            let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
+            let configured = ctx
+                .data()
+                .repositories
+                .guilds
+                .find(&guild_id.get().to_string())
+                .await?
+                .and_then(|guild| guild.pearl_channel_id)
+                .ok_or_else(|| {
+                    BotErr::user(
+                        t!("reply.pearl.no_channel").to_string(),
+                        ErrorKind::NotFound,
+                    )
+                })?;
+
+            ChannelId::new(configured.parse::<u64>().unwrap_or_default())
+        }
+    };
+
+    run(ctx, channel).await
+}
+
+/// The pearl flow itself, once the source channel is known.
+async fn run(ctx: Context<'_>, channel_id: ChannelId) -> Result<(), BotErr> {
+    let messages = recent_messages(ctx.http(), channel_id).await?;
 
     let candidates: Vec<&serenity::Message> = messages
         .iter()

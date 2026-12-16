@@ -21,6 +21,8 @@ pub trait GuildRepository: Send + Sync {
     async fn find(&self, id: &str) -> Result<Option<Guild>, BotErr>;
     /// Set (or clear, with `None`) the guild's log channel.
     async fn set_log_channel(&self, id: &str, channel_id: Option<&str>) -> Result<(), BotErr>;
+    /// Set (or clear, with `None`) the guild's pearl channel (#76).
+    async fn set_pearl_channel(&self, id: &str, channel_id: Option<&str>) -> Result<(), BotErr>;
 }
 
 /// Known Discord users.
