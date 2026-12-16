@@ -45,6 +45,16 @@ impl PunishmentHandler {
             .await
     }
 
+    /// Persist a fully built record, assigning the next case number.
+    pub async fn add_record(&self, record: NewPunishment) -> Result<Punishment, BotErr> {
+        self.repository
+            .add(NewPunishment {
+                guild_id: self.guild_id.to_string(),
+                ..record
+            })
+            .await
+    }
+
     /// Look up a case by number.
     pub async fn find(&self, case: i64) -> Result<Option<Punishment>, BotErr> {
         self.repository.find(&self.guild_id.to_string(), case).await
