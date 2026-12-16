@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
+
 use super::*;
 
 fn lookup_from(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
@@ -10,7 +12,7 @@ fn lookup_from(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
 
 #[test]
 fn required_values_are_read() {
-    let startup = from_lookup(lookup_from(&[("TOKEN", "secret"), ("CLIENT_ID", "42")]));
+    let startup = from_lookup(lookup_from(&[("TOKEN", "secret"), ("CLIENT_ID", "42")])).unwrap();
 
     assert_eq!(startup.token, "secret");
     assert_eq!(startup.app_id.get(), 42);
@@ -18,14 +20,15 @@ fn required_values_are_read() {
 
 #[test]
 fn database_url_falls_back_to_the_default() {
-    let startup = from_lookup(lookup_from(&[("TOKEN", "secret"), ("CLIENT_ID", "42")]));
+    let startup = from_lookup(lookup_from(&[("TOKEN", "secret"), ("CLIENT_ID", "42")])).unwrap();
     assert_eq!(startup.database_url, DEFAULT_DATABASE_URL);
 
     let explicit = from_lookup(lookup_from(&[
         ("TOKEN", "secret"),
         ("CLIENT_ID", "42"),
         ("DATABASE_URL", "sqlite::memory:"),
-    ]));
+    ]))
+    .unwrap();
     assert_eq!(explicit.database_url, "sqlite::memory:");
 }
 
@@ -36,14 +39,15 @@ fn optional_ids_are_parsed_or_ignored() {
         ("CLIENT_ID", "42"),
         ("GUILD_ID", "7"),
         ("DEVELOPER_ID", "not-a-number"),
-    ]));
+    ]))
+    .unwrap();
     assert_eq!(startup.development_guild.map(|g| g.get()), Some(7));
     assert_eq!(startup.developer_id, None);
 }
 
 #[test]
 fn missing_optional_ids_stay_none() {
-    let startup = from_lookup(lookup_from(&[("TOKEN", "secret"), ("CLIENT_ID", "42")]));
+    let startup = from_lookup(lookup_from(&[("TOKEN", "secret"), ("CLIENT_ID", "42")])).unwrap();
     assert!(startup.development_guild.is_none());
     assert!(startup.developer_id.is_none());
 }
@@ -57,15 +61,26 @@ fn optional_id_rejects_garbage() {
 }
 
 #[test]
-#[should_panic(expected = "Expected a token")]
-fn missing_token_panics() {
-    from_lookup(lookup_from(&[("CLIENT_ID", "42")]));
+fn missing_token_is_an_error_not_a_panic() {
+    // #83: boot failures are clean errors, never panics.
+    let err = from_lookup(lookup_from(&[("CLIENT_ID", "42")])).unwrap_err();
+    assert_eq!(err, "TOKEN is required");
 }
 
 #[test]
-#[should_panic(expected = "Expected a client id")]
-fn missing_client_id_panics() {
-    from_lookup(lookup_from(&[("TOKEN", "secret")]));
+fn missing_client_id_is_an_error_not_a_panic() {
+    let err = from_lookup(lookup_from(&[("TOKEN", "secret")])).unwrap_err();
+    assert_eq!(err, "CLIENT_ID is required");
+}
+
+#[test]
+fn a_non_numeric_client_id_is_an_error() {
+    let err = from_lookup(lookup_from(&[
+        ("TOKEN", "secret"),
+        ("CLIENT_ID", "not-a-number"),
+    ]))
+    .unwrap_err();
+    assert_eq!(err, "CLIENT_ID must be a valid application id");
 }
 
 #[test]
@@ -79,11 +94,10 @@ fn intents_include_every_required_bit() {
             | GatewayIntents::GUILD_MESSAGES
             | GatewayIntents::GUILD_MESSAGE_REACTIONS
             | GatewayIntents::GUILD_EMOJIS_AND_STICKERS
-            | GatewayIntents::MESSAGE_CONTENT
             | GatewayIntents::DIRECT_MESSAGES
             | GatewayIntents::DIRECT_MESSAGE_REACTIONS)
             .bits()
     );
-    assert!(intents.contains(GatewayIntents::MESSAGE_CONTENT));
+    assert!(!intents.contains(GatewayIntents::MESSAGE_CONTENT));
     assert!(!intents.contains(GatewayIntents::GUILD_PRESENCES));
 }

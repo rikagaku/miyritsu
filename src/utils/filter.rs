@@ -5,6 +5,29 @@ use crate::handlers::error::{BotErr, BotError, ErrorKind, ErrorOrigin};
 
 use super::{values::structs::ExtractedEmoji, verify};
 
+/// Compile a static regex literal without a panic path (#83).
+///
+/// The patterns in this module are literals validated by tests — a
+/// malformed literal can never come from runtime data — so instead of
+/// panicking, an invalid literal degrades to a regex that matches nothing.
+pub fn static_regex(pattern: &str) -> Regex {
+    match Regex::new(pattern) {
+        Ok(regex) => regex,
+        // The fallback is a literal too; it is pinned by
+        // `the_never_matching_fallback_is_valid_and_matches_nothing`.
+        Err(_) => Regex::new(NEVER_MATCHING_PATTERN)
+            .expect("NEVER_MATCHING_PATTERN is a valid regex; its validity is pinned by a test"),
+    }
+}
+
+/// A regex pattern that is syntactically valid and matches nothing.
+///
+/// `[^\\s\\S]` is the complement of every character (whitespace or not),
+/// so it can never match — matching would require consuming a character.
+/// Used only as the degraded fallback of [`static_regex`]; its validity is
+/// pinned by a dedicated test so the single `expect` above can never trip.
+const NEVER_MATCHING_PATTERN: &str = r"[^\s\S]";
+
 /// Extract an emoji
 ///
 /// It will return an struct that will separate
@@ -16,18 +39,11 @@ use super::{values::structs::ExtractedEmoji, verify};
 ///
 /// ```
 /// let emoji = "<:emoji:123456789>".to_string();
-/// let extracted_emoji = custom_emoji(&emoji).unwrap();
-///
-/// dbg!(extracted_emoji)
-/// // {
-/// //     is_custom: true,
-/// //     name: "emoji",
-/// //     id: Some("123456789"),
-/// //}
+/// let extracted_emoji = custom_emoji(&emoji).expect("a valid emoji");
 /// ```
 #[allow(dead_code)]
 pub fn extract_emoji(emoji: &str) -> Result<ExtractedEmoji, BotErr> {
-    let re = Regex::new(r"<:(\w+):(\d+)>|:(\w+):").unwrap();
+    let re = static_regex(r"<:(\w+):(\d+)>|:(\w+):");
 
     let emoji_kind = verify::get_emoji_format(emoji);
 
@@ -63,7 +79,7 @@ pub fn extract_emoji(emoji: &str) -> Result<ExtractedEmoji, BotErr> {
 ///
 /// Custom emojis look like `<:name:123>`; unicode emojis are kept as-is.
 pub fn split_emoji(raw: &str) -> (String, Option<String>, bool) {
-    let custom = Regex::new(r"<a?:(\w+):(\d+)>").unwrap();
+    let custom = static_regex(r"<a?:(\w+):(\d+)>");
 
     if let Some(captures) = custom.captures(raw) {
         let id = captures.get(2).map(|m| m.as_str().to_string());
@@ -99,6 +115,7 @@ pub fn reaction_type(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
 mod tests {
     use super::*;
     use ::serenity::all::ReactionType;
@@ -117,5 +134,31 @@ mod tests {
             ReactionType::Custom { id, .. } => assert_eq!(id.get(), 123),
             _ => panic!("expected a custom reaction"),
         }
+    }
+
+    #[test]
+    fn the_never_matching_fallback_is_valid_and_matches_nothing() {
+        // The single `expect` in `static_regex` sits on this constant; its
+        // validity is pinned here so it can never trip (#83).
+        let regex = Regex::new(NEVER_MATCHING_PATTERN).unwrap();
+        assert!(!regex.is_match("anything"));
+        assert!(!regex.is_match(""));
+        assert!(!regex.is_match("⭐<:emoji:123456789>"));
+    }
+
+    #[test]
+    fn static_regex_compiles_valid_literals() {
+        let regex = static_regex(r"<:(\w+):(\d+)>");
+        assert!(regex.is_match("<:emoji:123456789>"));
+        assert!(!regex.is_match("no emoji here"));
+    }
+
+    #[test]
+    fn a_malformed_literal_degrades_to_never_matching_instead_of_panicking() {
+        // #83: an invalid pattern would panic with Regex::new().unwrap();
+        // it must degrade instead.
+        let regex = static_regex(r"<:(\w+:[invalid");
+        assert!(!regex.is_match("anything at all"));
+        assert!(!regex.is_match(""));
     }
 }

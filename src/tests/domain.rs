@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
 #![cfg(test)]
 
 use crate::db::domain::PunishmentType;

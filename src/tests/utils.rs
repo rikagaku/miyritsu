@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
+
 #[cfg(test)]
 pub mod filter {
     use crate::utils::filter::extract_emoji;

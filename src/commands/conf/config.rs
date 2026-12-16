@@ -738,6 +738,7 @@ pub async fn command_permissions(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
 mod tests {
     use super::*;
 

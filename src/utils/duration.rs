@@ -109,6 +109,7 @@ pub fn expiration(created_at: DateTime<Utc>, limit: &str) -> Result<DateTime<Utc
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
 mod tests {
     use super::*;
 

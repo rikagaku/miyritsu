@@ -26,34 +26,38 @@ pub fn optional_id(raw: Option<&str>) -> Option<u64> {
 
 /// Build the startup values from a lookup function.
 ///
-/// Required values (`TOKEN`, `CLIENT_ID`) panic with a clear message when
-/// missing, matching the previous behavior; optional values fall back.
-pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Startup {
-    let token = lookup("TOKEN").expect("Expected a token");
+/// Returns an error instead of panicking (#83): boot failure is a clean,
+/// explicit exit with a message, never a panic. Required values (`TOKEN`,
+/// `CLIENT_ID`) error when missing; optional values fall back.
+pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Startup, String> {
+    let token = lookup("TOKEN").ok_or("TOKEN is required")?;
     let app_id: ApplicationId = lookup("CLIENT_ID")
-        .expect("Expected a client id")
+        .ok_or("CLIENT_ID is required")?
         .parse()
-        .expect("CLIENT_ID must be a valid application id");
+        .map_err(|_| "CLIENT_ID must be a valid application id".to_string())?;
     let database_url = lookup("DATABASE_URL").unwrap_or_else(|| DEFAULT_DATABASE_URL.to_string());
     let development_guild = optional_id(lookup("GUILD_ID").as_deref()).map(GuildId::new);
     let developer_id = optional_id(lookup("DEVELOPER_ID").as_deref()).map(serenity::UserId::new);
 
-    Startup {
+    Ok(Startup {
         token,
         app_id,
         database_url,
         development_guild,
         developer_id,
-    }
+    })
 }
 
 /// The gateway intents the bot subscribes to.
+///
+/// All interactions use slash commands and content-dependent features fetch
+/// messages through the REST API, so the privileged Message Content intent is
+/// not requested.
 pub fn gateway_intents() -> GatewayIntents {
     GatewayIntents::GUILDS
         | GatewayIntents::GUILD_MESSAGES
         | GatewayIntents::GUILD_MESSAGE_REACTIONS
         | GatewayIntents::GUILD_EMOJIS_AND_STICKERS
-        | GatewayIntents::MESSAGE_CONTENT
         | GatewayIntents::DIRECT_MESSAGES
         | GatewayIntents::DIRECT_MESSAGE_REACTIONS
 }

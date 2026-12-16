@@ -273,6 +273,7 @@ impl PresetHandler {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
 mod tests {
     use super::*;
     use async_trait::async_trait;

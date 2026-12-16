@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
+
 use super::*;
 use crate::db::sqlite::{connect, SqliteThreadRepository};
 

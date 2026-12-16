@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
+
 use super::*;
 use poise::serenity_prelude::all::{Attachment, MessageId, User, UserId};
 use poise::serenity_prelude::model::channel::Message;

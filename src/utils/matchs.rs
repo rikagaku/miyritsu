@@ -11,7 +11,8 @@ pub async fn ephemeral(
     ctx: &Context<'_, BotData, BotErr>,
     ephemeral: Option<bool>,
 ) -> Result<(), BotErr> {
-    if ephemeral.is_none() || ephemeral.unwrap() {
+    // `unwrap_or(true)` keeps the default without a panic path (#83).
+    if ephemeral.unwrap_or(true) {
         ctx.defer_ephemeral().await?;
     } else {
         ctx.defer().await?;

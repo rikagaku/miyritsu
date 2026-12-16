@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
+
 use super::*;
 use crate::db::domain::{NewThread, PunishmentType, ThreadEdit};
 use async_trait::async_trait;

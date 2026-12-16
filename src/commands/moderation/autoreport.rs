@@ -343,6 +343,7 @@ fn localize(err: BotErr) -> BotErr {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
 mod tests {
     use super::{describe, parse_message_ref, resolve_channel, MessageRef};
     use crate::db::domain::PresetKind;

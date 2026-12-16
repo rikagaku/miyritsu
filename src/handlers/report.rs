@@ -295,6 +295,7 @@ fn guild_id_from(raw: &str) -> Option<serenity::all::GuildId> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
 mod tests {
     use super::*;
 

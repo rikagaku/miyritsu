@@ -189,7 +189,7 @@ fn build_framework(
 }
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenv().ok();
     handlers::log::init();
 
@@ -200,17 +200,17 @@ async fn main() {
         database_url,
         development_guild,
         developer_id,
-    } = startup::from_lookup(|key| env_values.get(key).cloned());
+    } = startup::from_lookup(|key| env_values.get(key).cloned())?;
 
-    let pool = db::sqlite::connect(&database_url)
-        .await
-        .expect("failed to open the database");
+    let pool = db::sqlite::connect(&database_url).await?;
     let repositories = db::build_sqlite_repositories(pool);
 
     let permissions_path =
         env::var("PERMISSIONS_FILE").unwrap_or_else(|_| "permissions.json".to_string());
-    let loaded = handlers::permission::PermissionsHandler::load_from(&permissions_path)
-        .expect("failed to load permissions.json");
+    // A corrupted permissions.json is data corruption: boot is refused
+    // with a clear error instead of running without permissions (#83).
+    let loaded = handlers::permission::PermissionsHandler::load_from(&permissions_path)?;
+
     let permissions = std::sync::Arc::new(std::sync::RwLock::new(loaded));
 
     let commands = handlers::i18n::I18nHandler::internationalize_slash(commands::get_commands());
@@ -230,10 +230,11 @@ async fn main() {
         .framework(framework)
         .application_id(app_id)
         .status(serenity::OnlineStatus::Online)
-        .await
-        .expect("Error creating client");
+        .await?;
 
     if let Err(err) = discord_client.start().await {
         tracing::error!(%err, "discord client stopped");
     }
+
+    Ok(())
 }
