@@ -6,6 +6,9 @@ use crate::handlers::error::{BotErr, ErrorKind};
 ///
 /// This replaces the old TypeScript `parse.limitToMilli`. It supports
 /// `+`/`-` operators and signed results.
+///
+/// Unit table: `s`, `min`, `h`, `d`, `w`, `m` (**month**, not minute) and
+/// `y`. `1m` therefore means one month; a minute is `1min` (#85).
 pub fn limit_to_millis(limit: &str) -> Result<i64, BotErr> {
     let compact: String = limit.chars().filter(|c| !c.is_whitespace()).collect();
 
@@ -108,6 +111,30 @@ pub fn expiration(created_at: DateTime<Utc>, limit: &str) -> Result<DateTime<Utc
         .ok_or_else(|| BotErr::user("limit overflows the date range", ErrorKind::InvalidValue))
 }
 
+/// Discord's hard cap for member timeouts.
+pub const TIMEOUT_CAP_DAYS: i64 = 28;
+
+/// Expiration for a member timeout (mute/prevent), clamped to Discord's cap.
+///
+/// Discord rejects `communication_disabled_until` beyond 28 days, so a
+/// longer request is refused before anything is applied or recorded (#85):
+/// the recorded case must match what Discord actually did.
+pub fn timeout_expiration(created_at: DateTime<Utc>, limit: &str) -> Result<DateTime<Utc>, BotErr> {
+    let expires_at = expiration(created_at, limit)?;
+    let cap = created_at
+        .checked_add_signed(Duration::days(TIMEOUT_CAP_DAYS))
+        .ok_or_else(|| BotErr::user("limit overflows the date range", ErrorKind::InvalidValue))?;
+
+    if expires_at > cap {
+        return Err(BotErr::user(
+            format!("member timeouts last at most {TIMEOUT_CAP_DAYS} days (Discord's cap)"),
+            ErrorKind::InvalidValue,
+        ));
+    }
+
+    Ok(expires_at)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
 mod tests {
@@ -141,5 +168,28 @@ mod tests {
         // The boundary is `< 0`, so exactly zero is valid.
         assert_eq!(limit_to_millis("1min-1min").unwrap(), 0);
         assert_eq!(limit_to_millis("0s").unwrap(), 0);
+    }
+
+    #[test]
+    fn timeouts_within_the_cap_pass_through() {
+        // #85: mute/prevent accept durations Discord allows.
+        let created = Utc::now();
+        let expires = timeout_expiration(created, "27d").unwrap();
+        assert_eq!(expires, created + Duration::days(27));
+    }
+
+    #[test]
+    fn timeouts_beyond_the_cap_are_refused_without_recording_anything() {
+        // #85: Discord rejects member timeouts above 28 days; the caller
+        // must refuse before applying anything to the member.
+        let created = Utc::now();
+        assert!(timeout_expiration(created, "28d").is_ok());
+        assert!(timeout_expiration(created, "29d").is_err());
+        assert!(timeout_expiration(created, "2m").is_err()); // 2 months
+        assert!(timeout_expiration(created, "1y").is_err());
+
+        // The plain expiration is untouched: ban reasons may exceed the
+        // timeout cap.
+        assert!(expiration(created, "1y").is_ok());
     }
 }

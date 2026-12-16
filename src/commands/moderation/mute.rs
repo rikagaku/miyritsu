@@ -17,7 +17,9 @@ pub async fn action(
     limit: &str,
 ) -> Result<i64, BotErr> {
     let created_at = ctx.created_at().to_utc();
-    let expires_at = duration::expiration(created_at, limit)?;
+    // Discord caps member timeouts at 28 days; longer requests are refused
+    // here instead of failing at the API with an opaque error (#85).
+    let expires_at = duration::timeout_expiration(created_at, limit)?;
     let http = ctx.http();
 
     let mut member = guild_id.member(&http, user.id).await?;
