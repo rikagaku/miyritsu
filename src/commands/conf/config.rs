@@ -113,6 +113,7 @@ mod custom_id {
     pub const ROLES_READ: &str = "perms.roles.read";
     pub const ROLES_EXEC: &str = "perms.roles.exec";
     pub const SAVE: &str = "perms.save";
+    pub const BACK: &str = "perms.back";
     pub const CANCEL: &str = "perms.cancel";
 }
 
@@ -123,6 +124,12 @@ struct Pending {
     exec: Option<String>,
 }
 
+impl Pending {
+    fn is_empty(&self) -> bool {
+        self.read.is_none() && self.exec.is_none()
+    }
+}
+
 /// Current read/exec of one command, in the storage form.
 #[derive(Clone, PartialEq, Eq)]
 struct CommandState {
@@ -131,28 +138,51 @@ struct CommandState {
 }
 
 /// The command picked in the session, plus its unapplied edits.
+///
+/// Edits are keyed per command and survive navigation: going back to the
+/// listing and picking another command keeps the first command's edits
+/// until they are saved (or the session ends with Cancel).
 #[derive(Default, Clone)]
 struct Session {
     command: Option<String>,
-    pending: Pending,
+    edits: HashMap<String, Pending>,
 }
 
 /// One line of the listing embed for a command.
-fn listing_line(name: &str, state: &CommandState) -> String {
+fn listing_line(name: &str, state: &CommandState, edited: bool) -> String {
     let read = t!("reply.config.permissions.read_label").to_string();
     let exec = t!("reply.config.permissions.exec_label").to_string();
-    format!(
+    let mut line = format!(
         "• **{name}** — {read}: {}, {exec}: {}",
         describe_allowed(&state.read),
         describe_allowed(&state.exec),
-    )
+    );
+
+    if edited {
+        line.push(' ');
+        line.push_str(t!("reply.config.permissions.unsaved").as_ref());
+    }
+
+    line
 }
 
 /// The listing embed shown when the session opens.
-fn listing_embed(states: &HashMap<String, CommandState>) -> CreateEmbed {
+///
+/// Commands with unsaved edits are marked, since those edits survive
+/// navigating back and forth but only persist on Save.
+fn listing_embed(
+    states: &HashMap<String, CommandState>,
+    edits: &HashMap<String, Pending>,
+) -> CreateEmbed {
+    let edited: std::collections::HashSet<&String> = edits
+        .iter()
+        .filter(|(_, pending)| !pending.is_empty())
+        .map(|(command, _)| command)
+        .collect();
+
     let mut lines: Vec<String> = states
         .iter()
-        .map(|(name, state)| listing_line(name, state))
+        .map(|(name, state)| listing_line(name, state, edited.contains(name)))
         .collect();
     lines.sort();
 
@@ -211,9 +241,12 @@ fn policy_menu(custom_id: &'static str) -> CreateActionRow {
     )
 }
 
-/// The save/cancel buttons shown below every editing view.
+/// The back/save/cancel buttons shown below every editing view.
 fn save_row() -> CreateActionRow {
     CreateActionRow::Buttons(vec![
+        CreateButton::new(custom_id::BACK)
+            .label(t!("reply.config.permissions.back").to_string())
+            .style(ButtonStyle::Secondary),
         CreateButton::new(custom_id::SAVE)
             .label(t!("reply.config.permissions.save").to_string())
             .style(ButtonStyle::Success),
@@ -354,7 +387,7 @@ pub async fn permissions(
     let reply = ctx
         .send(
             poise::CreateReply::default()
-                .embed(listing_embed(&states))
+                .embed(listing_embed(&states, &session.edits))
                 .components(vec![command_menu(&names), save_row()]),
         )
         .await?;
@@ -386,16 +419,16 @@ pub async fn permissions(
                     .cloned()
                     .unwrap_or_default();
                 session.command = Some(command.clone());
-                session.pending = Pending::default();
 
                 let state = states.get(&command).cloned().unwrap_or(CommandState {
                     read: "private".to_string(),
                     exec: "private".to_string(),
                 });
+                let pending = session.edits.get(&command).cloned().unwrap_or_default();
                 update_session(
                     &interaction,
                     ctx,
-                    editor_embed(&command, &state, &session.pending),
+                    editor_embed(&command, &state, &pending),
                     vec![
                         policy_menu(custom_id::READ),
                         policy_menu(custom_id::EXEC),
@@ -423,11 +456,12 @@ pub async fn permissions(
                     } else {
                         custom_id::ROLES_EXEC
                     };
+                    let pending = session.edits.get(&command).cloned().unwrap_or_default();
 
                     update_session(
                         &interaction,
                         ctx,
-                        editor_embed(&command, state, &session.pending),
+                        editor_embed(&command, state, &pending),
                         vec![
                             roles_menu(roles_custom_id, &dimension, &command),
                             save_row(),
@@ -437,16 +471,20 @@ pub async fn permissions(
                     continue;
                 }
 
-                if interaction.data.custom_id == custom_id::READ {
-                    session.pending.read = value.map(str::to_string);
-                } else {
-                    session.pending.exec = value.map(str::to_string);
+                {
+                    let edit = session.edits.entry(command.clone()).or_default();
+                    if interaction.data.custom_id == custom_id::READ {
+                        edit.read = value.map(str::to_string);
+                    } else {
+                        edit.exec = value.map(str::to_string);
+                    }
                 }
+                let pending = session.edits.get(&command).cloned().unwrap_or_default();
 
                 update_session(
                     &interaction,
                     ctx,
-                    editor_embed(&command, state, &session.pending),
+                    editor_embed(&command, state, &pending),
                     vec![
                         policy_menu(custom_id::READ),
                         policy_menu(custom_id::EXEC),
@@ -466,17 +504,19 @@ pub async fn permissions(
                 // Discord already validated the roles; an empty pick is a no-op.
                 if !roles.is_empty() {
                     let value = roles.join(",");
+                    let edit = session.edits.entry(command.clone()).or_default();
                     if interaction.data.custom_id == custom_id::ROLES_READ {
-                        session.pending.read = Some(value);
+                        edit.read = Some(value);
                     } else {
-                        session.pending.exec = Some(value);
+                        edit.exec = Some(value);
                     }
                 }
+                let pending = session.edits.get(&command).cloned().unwrap_or_default();
 
                 update_session(
                     &interaction,
                     ctx,
-                    editor_embed(&command, state, &session.pending),
+                    editor_embed(&command, state, &pending),
                     vec![
                         policy_menu(custom_id::READ),
                         policy_menu(custom_id::EXEC),
@@ -491,19 +531,20 @@ pub async fn permissions(
                     update_session(
                         &interaction,
                         ctx,
-                        listing_embed(&states),
+                        listing_embed(&states, &session.edits),
                         vec![command_menu(&names), save_row()],
                     )
                     .await?;
                     continue;
                 };
 
+                let pending = session.edits.get(&command).cloned().unwrap_or_default();
                 update_permissions(
                     ctx,
                     &guild,
                     &command,
-                    session.pending.read.as_deref(),
-                    session.pending.exec.as_deref(),
+                    pending.read.as_deref(),
+                    pending.exec.as_deref(),
                 )
                 .await?;
 
@@ -513,13 +554,13 @@ pub async fn permissions(
                     exec: "private".to_string(),
                 };
                 let state = states.entry(command.clone()).or_insert(fallback.clone());
-                if let Some(read) = &session.pending.read {
+                if let Some(read) = &pending.read {
                     state.read = read.clone();
                 }
-                if let Some(exec) = &session.pending.exec {
+                if let Some(exec) = &pending.exec {
                     state.exec = exec.clone();
                 }
-                session.pending = Pending::default();
+                session.edits.remove(&command);
 
                 update_session(
                     &interaction,
@@ -527,7 +568,7 @@ pub async fn permissions(
                     editor_embed(
                         &command,
                         states.get(&command).unwrap_or(&fallback),
-                        &session.pending,
+                        &Pending::default(),
                     )
                     .description(
                         t!("reply.config.permissions.saved", command = command).to_string(),
@@ -537,6 +578,17 @@ pub async fn permissions(
                         policy_menu(custom_id::EXEC),
                         save_row(),
                     ],
+                )
+                .await?;
+            }
+            custom_id::BACK => {
+                // Back to the listing; unsaved edits stay per command.
+                session.command = None;
+                update_session(
+                    &interaction,
+                    ctx,
+                    listing_embed(&states, &session.edits),
+                    vec![command_menu(&names), save_row()],
                 )
                 .await?;
             }
@@ -695,10 +747,20 @@ mod tests {
             exec: "111,222".to_string(),
         };
 
-        let line = listing_line("ban", &state);
+        let line = listing_line("ban", &state, false);
         assert!(line.contains("**ban**"), "{line}");
         assert!(line.contains("`public`"), "{line}");
         assert!(line.contains("<@&111>, <@&222>"), "{line}");
+
+        // A command with unsaved edits is marked so the marker survives
+        // navigating back to the listing.
+        let edited = listing_line("ban", &state, true);
+        assert!(edited.contains("**ban**"), "{edited}");
+        assert!(edited.len() > line.len(), "{edited}");
+        assert_ne!(
+            t!("reply.config.permissions.unsaved").to_string(),
+            "reply.config.permissions.unsaved"
+        );
     }
 
     #[test]

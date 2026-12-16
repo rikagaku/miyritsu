@@ -121,6 +121,12 @@ reply.config.permissions.roles_for:
 reply.config.permissions.save:
     en: "Save"
     pt-BR: "Salvar"
+reply.config.permissions.back:
+    en: "Back"
+    pt-BR: "Voltar"
+reply.config.permissions.unsaved:
+    en: "*(unsaved edits)*"
+    pt-BR: "*(alterações não salvas)*"
 reply.config.permissions.cancel:
     en: "Cancel"
     pt-BR: "Cancelar"
