@@ -142,7 +142,11 @@ impl PresetHandler {
     pub async fn create(&self, new: NewPreset) -> Result<AutoReportPreset, BotErr> {
         validate_name(&new.name)?;
 
-        if new.chat_id == new.log_chat_id {
+        // A report preset must publish to a channel other than the one it
+        // watches, or every report would go to the watched chat. Autoemote
+        // has no report channel at all (it only reacts), so the same
+        // channel is reused and the check does not apply (#75).
+        if new.kind == PresetKind::Report && new.chat_id == new.log_chat_id {
             return Err(BotErr::user(
                 "the report channel must differ from the watched channel",
                 ErrorKind::InvalidValue,
@@ -309,6 +313,52 @@ mod tests {
         }
         let handler = PresetHandler::new(repository.clone(), "g");
         (handler, repository)
+    }
+
+    fn new_preset(kind: PresetKind, chat: &str, log: &str) -> NewPreset {
+        NewPreset {
+            kind,
+            name: "fresh".into(),
+            chat_id: chat.into(),
+            log_chat_id: log.into(),
+            emoji: "⭐".into(),
+            emoji_id: None,
+            custom_emoji: false,
+        }
+    }
+
+    #[tokio::test]
+    async fn emote_presets_may_reuse_the_watched_channel() {
+        // #75: autoemote has no report channel at all, so the watched
+        // channel is reused and creation must not be rejected.
+        let (handler, _) = seeded(&[]);
+
+        let created = handler
+            .create(new_preset(PresetKind::Emote, "1", "1"))
+            .await
+            .unwrap();
+
+        assert_eq!(created.kind, PresetKind::Emote);
+        assert_eq!(created.chat_id, created.log_chat_id);
+    }
+
+    #[tokio::test]
+    async fn report_presets_require_a_different_report_channel() {
+        let (handler, _) = seeded(&[]);
+
+        // Equal channels are a report-only violation.
+        let err = handler
+            .create(new_preset(PresetKind::Report, "1", "1"))
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::InvalidValue);
+
+        // A distinct report channel is accepted.
+        let created = handler
+            .create(new_preset(PresetKind::Report, "1", "2"))
+            .await
+            .unwrap();
+        assert_eq!(created.log_chat_id, "2");
     }
 
     #[tokio::test]
