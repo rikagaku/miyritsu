@@ -152,6 +152,19 @@ report.sent:
     en: "Your report was sent to the staff. Thank you for helping!"
     pt-BR: "Sua denúncia foi enviada para a staff. Obrigado por ajudar!"
 
+reply.unsend.done:
+    en: "Bot message removed."
+    pt-BR: "Mensagem do bot removida."
+reply.unsend.invalid_id:
+    en: "Invalid message id; send the numeric id only."
+    pt-BR: "Id de mensagem inválido; envie apenas o id numérico."
+reply.unsend.not_found:
+    en: "No bot message with that id in this channel."
+    pt-BR: "Nenhuma mensagem do bot com esse id neste canal."
+reply.unsend.not_a_bot_message:
+    en: "That message was not sent by the bot."
+    pt-BR: "Essa mensagem não foi enviada pelo bot."
+
 reply.autoemote.created:
     en: "Autoemote preset `%{name}` created."
     pt-BR: "Preset de autoemote `%{name}` criado."

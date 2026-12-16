@@ -8,4 +8,5 @@ pub mod movecontent;
 pub mod mute;
 pub mod prevent;
 pub mod topcase;
+pub mod unsend;
 pub mod warn;

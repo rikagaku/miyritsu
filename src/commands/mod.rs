@@ -24,6 +24,7 @@ pub fn get_commands() -> Vec<poise::Command<BotData, crate::handlers::error::Bot
         moderation::autoreport::autoreport(),
         moderation::autoemote::autoemote(),
         moderation::movecontent::movecontent(),
+        moderation::unsend::unsend(),
         conf::config::config(),
     ]
 }

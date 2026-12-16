@@ -273,5 +273,9 @@ mod tests {
         // Commands without an annotation keep no requirement.
         assert!(discord_requirements("ping").is_empty());
         assert!(discord_requirements("topcase.view").is_empty());
+        // /unsend (#82): in guilds access follows permissions.json; DMs are
+        // allowed so the bot's own prompts can be cleaned there, and a
+        // Discord-level requirement would deny every DM invocation.
+        assert!(discord_requirements("unsend").is_empty());
     }
 }

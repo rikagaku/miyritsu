@@ -426,6 +426,25 @@ command.config.permissions.name:
 command.config.permissions.description:
     en: "View and edit per-command permissions (read/exec)."
     pt-BR: "Veja e edite as permissões por comando (read/exec)."
+
+command.unsend.name:
+    en: "unsend"
+    pt-BR: "apagar"
+command.unsend.description:
+    en: "Remove a message sent by the bot, by its id."
+    pt-BR: "Apaga uma mensagem enviada pelo bot, pelo id."
+command.unsend.message_id.name:
+    en: "message"
+    pt-BR: "mensagem"
+command.unsend.message_id.description:
+    en: "Id of the bot's message to remove."
+    pt-BR: "Id da mensagem do bot a remover."
+command.unsend.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.unsend.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
 command.config.permissions.ephemeral.name:
     en: "ephemeral"
     pt-BR: "efêmero"
