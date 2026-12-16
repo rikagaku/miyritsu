@@ -52,6 +52,33 @@ The production image is a multi-stage build (Rust builder → slim Debian
 runtime), runs as a non-root user, and keeps SQLite on a named volume
 (`miyritsu_data`). A healthcheck verifies the process is alive.
 
+## ☁️ Discloud
+
+`discloud.config` and `.discloudignore` hold the Discloud bot configuration.
+Environment variables (`TOKEN`, `CLIENT_ID`, `DATABASE_URL`, ...) must be set in
+the Discloud dashboard; `.env` is never uploaded.
+
+```bash
+# Build the flat .zip required by Discloud (default: target/discloud/miyritsu.zip)
+./scripts/discloud-package
+
+# Upload with discloud-cli (uses the Nix flake when discloud is not on PATH)
+./scripts/discloud-deploy
+./scripts/discloud-deploy commit <APP_ID>   # update an existing app
+
+# Login once with the API token
+discloud login
+```
+
+The Nix flake provides `discloud-cli` (Node.js >= 22) and a dev shell:
+
+```bash
+nix develop                         # discloud + python3
+nix run .#discloud-cli -- --version
+```
+
+Without Nix, install it with `npm install -g discloud-cli`.
+
 ## 🐛 Debugging
 The dev image ships `gdb` and `lldb`. To attach a debugger:
 

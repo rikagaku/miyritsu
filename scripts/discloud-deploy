@@ -1,0 +1,52 @@
+#!/bin/bash
+set -euo pipefail
+
+# Deploy the bot to Discloud using discloud-cli.
+#
+#   ./scripts/discloud-deploy              # discloud app up
+#   ./scripts/discloud-deploy commit <ID>  # discloud app commit <ID>
+#
+# If discloud is not on PATH, the Nix flake dev shell is used when available.
+# Login once with `discloud login` (or `nix develop -c discloud login`).
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+if [ ! -f discloud.config ]; then
+    echo "discloud.config is missing at the repository root" >&2
+    exit 1
+fi
+
+if [ "${1:-}" = "commit" ]; then
+    shift
+    if [ $# -lt 1 ]; then
+        echo "usage: $0 commit <app-id> [glob...]" >&2
+        exit 2
+    fi
+    ACTION=(app commit "$@")
+else
+    ACTION=(app up "$@")
+fi
+
+if command -v discloud >/dev/null 2>&1; then
+    exec discloud "${ACTION[@]}"
+fi
+
+if command -v nix >/dev/null 2>&1; then
+    exec nix develop "$ROOT" --command discloud "${ACTION[@]}"
+fi
+
+cat >&2 <<'EOF'
+discloud CLI was not found.
+
+With Nix (provides discloud-cli):
+  nix develop
+  discloud login
+  ./scripts/discloud-deploy
+
+Or install it with npm (Node.js >= 22):
+  npm install -g discloud-cli
+  discloud login
+  ./scripts/discloud-deploy
+EOF
+exit 1

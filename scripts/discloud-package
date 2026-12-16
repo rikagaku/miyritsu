@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Build the flat .zip Discloud requires for upload.
+
+The archive contains the project files directly at its root (discloud.config,
+Cargo.toml, src/, locales/, permissions.json, ...). Entries listed in
+.discloudignore are skipped, and secrets such as .env are never packaged.
+
+Usage:
+    ./scripts/discloud-package [output.zip]
+
+Default output: target/discloud/miyritsu.zip
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+IGNORE_FILE = ROOT / ".discloudignore"
+DEFAULT_OUT = ROOT / "target" / "discloud" / "miyritsu.zip"
+
+REQUIRED_FILES = (
+    "discloud.config",
+    "Cargo.toml",
+    "src/main.rs",
+    "locales/command.yml",
+    "permissions.json",
+)
+FORBIDDEN_FILES = (".env",)
+
+
+def load_ignore_patterns() -> list[str]:
+    if not IGNORE_FILE.is_file():
+        return []
+    patterns = []
+    for raw_line in IGNORE_FILE.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        patterns.append(line.lstrip("/").rstrip("/"))
+    return patterns
+
+
+def is_ignored(rel_path: str, patterns: list[str]) -> bool:
+    parts = rel_path.split("/")
+    for pattern in patterns:
+        if "/" in pattern:
+            if fnmatch.fnmatch(rel_path, pattern):
+                return True
+            if rel_path.startswith(pattern + "/"):
+                return True
+            continue
+        for part in parts:
+            if fnmatch.fnmatch(part, pattern):
+                return True
+    return False
+
+
+def collect_files(patterns: list[str], out_file: Path) -> list[Path]:
+    out_resolved = out_file.resolve()
+    files = []
+    for path in sorted(ROOT.rglob("*")):
+        if path.is_dir():
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        if path.resolve() == out_resolved:
+            continue
+        if is_ignored(rel, patterns):
+            continue
+        files.append(path)
+    return files
+
+
+def main() -> int:
+    if len(sys.argv) > 2:
+        print(f"usage: {sys.argv[0]} [output.zip]", file=sys.stderr)
+        return 2
+
+    out_file = Path(sys.argv[1]).expanduser() if len(sys.argv) == 2 else DEFAULT_OUT
+    if not out_file.is_absolute():
+        out_file = Path.cwd() / out_file
+    out_file = out_file.resolve()
+
+    missing = [name for name in REQUIRED_FILES if not (ROOT / name).is_file()]
+    if missing:
+        print(
+            "missing required file(s): " + ", ".join(missing),
+            file=sys.stderr,
+        )
+        return 1
+
+    patterns = load_ignore_patterns()
+    files = collect_files(patterns, out_file)
+    entries = {path.relative_to(ROOT).as_posix() for path in files}
+
+    leaked = [name for name in FORBIDDEN_FILES if name in entries]
+    if leaked:
+        print(
+            "refusing to package forbidden file(s): " + ", ".join(leaked)
+            + " (check .discloudignore)",
+            file=sys.stderr,
+        )
+        return 1
+
+    for name in REQUIRED_FILES:
+        if name not in entries:
+            print(
+                f"required file {name} is excluded by .discloudignore",
+                file=sys.stderr,
+            )
+            return 1
+
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out_file, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for path in files:
+            arcname = path.relative_to(ROOT).as_posix()
+            archive.write(path, arcname)
+
+    size_kib = out_file.stat().st_size / 1024
+    print(f"Discloud zip created: {out_file}")
+    print(f"{len(files)} files, {size_kib:.1f} KiB")
+    print("Entries are at the zip root (no wrapping folder).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
