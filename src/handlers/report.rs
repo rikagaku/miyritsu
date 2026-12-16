@@ -118,6 +118,10 @@ pub async fn post_report(
 ///
 /// Returns `None` when the user cannot be reached (DMs closed) — the report is
 /// still posted, just without a reason.
+///
+/// The reply baseline is captured **before** the prompt is sent, so any
+/// message the reporter writes afterwards is a reply, whatever the moment
+/// it arrives (#79).
 pub async fn ask_reason(
     http: &serenity::Http,
     reporter: UserId,
@@ -131,13 +135,15 @@ pub async fn ask_reason(
         }
     };
 
+    let after = newest_message_id(http, dm.id).await;
+
     if let Err(err) = dm.id.say(http, reason_prompt(reported_user)).await {
         debug!(%err, "could not send the reason prompt");
         return None;
     }
 
     // Wait for the next DM from this user, with a timeout.
-    match wait_for_dm(http, dm.id, reporter).await {
+    match wait_for_dm(http, dm.id, reporter, after).await {
         Ok(Some(text)) => ReportData::sanitized_reason(Some(text)),
         Ok(None) => None,
         Err(err) => {
@@ -147,15 +153,29 @@ pub async fn ask_reason(
     }
 }
 
-/// Minimal DM waiter: polls the DM channel's recent messages for a message
-/// authored by the reporter after the prompt.
+/// The newest message id in a channel, as the reply baseline.
+///
+/// `None` when the channel has no messages or the fetch fails; the waiter
+/// then accepts the reporter's next message unconditionally.
+async fn newest_message_id(http: &serenity::Http, channel_id: ChannelId) -> Option<MessageId> {
+    channel_id
+        .messages(http, serenity::GetMessages::new().limit(1))
+        .await
+        .ok()?
+        .first()
+        .map(|message| message.id)
+}
+
+/// Wait for the reporter's reply, with a timeout.
+///
+/// `after` is the pre-prompt baseline: only messages newer than it count.
 async fn wait_for_dm(
     http: &serenity::Http,
     channel_id: ChannelId,
     author: UserId,
+    after: Option<MessageId>,
 ) -> Result<Option<String>, BotErr> {
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(300);
-    let mut last_seen: Option<MessageId> = None;
 
     loop {
         if tokio::time::Instant::now() >= deadline {
@@ -165,24 +185,47 @@ async fn wait_for_dm(
         let messages = channel_id
             .messages(http, serenity::GetMessages::new().limit(5))
             .await?;
-        for message in messages {
-            if message.author.id != author {
-                continue;
-            }
-            if let Some(seen) = last_seen {
-                if message.id == seen {
-                    continue;
-                }
-            }
-            // Skip messages older than the waiter start on the first pass.
-            if last_seen.is_none() {
-                last_seen = Some(message.id);
-                continue;
-            }
-            return Ok(Some(message.content));
+        if let Some(reply) = first_reply_after(&messages, author, after) {
+            return Ok(Some(reply));
         }
 
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+/// The first reply of `author` to the prompt, from newest-first `messages`.
+///
+/// Every author message newer than the `after` baseline is a reply — the
+/// newest one wins. Older messages belong to a previous conversation and
+/// are ignored, as is the baseline itself (#79).
+pub fn first_reply_after(
+    messages: &[serenity::Message],
+    author: UserId,
+    after: Option<MessageId>,
+) -> Option<String> {
+    messages
+        .iter()
+        .filter(|message| message.author.id == author)
+        .find(|message| after.is_none_or(|base| message.id > base))
+        .map(|message| message.content.clone())
+}
+
+/// The DM confirmation sent to the reporter once the report is posted (#80).
+pub fn report_feedback() -> String {
+    t!("report.sent").to_string()
+}
+
+/// DM the reporter a confirmation that their report reached the staff.
+///
+/// Best effort: a closed DM never fails the report itself.
+pub async fn send_feedback(http: &serenity::Http, reporter: UserId) {
+    match reporter.create_dm_channel(http).await {
+        Ok(dm) => {
+            if let Err(err) = dm.id.say(http, report_feedback()).await {
+                debug!(%err, "could not send the report feedback");
+            }
+        }
+        Err(err) => debug!(%err, "could not open DM for the report feedback"),
     }
 }
 
@@ -208,7 +251,12 @@ pub async fn handle_report(
         created_at: chrono::Utc::now(),
     };
 
-    post_report(http, preset, &data).await
+    post_report(http, preset, &data).await?;
+
+    // Let the reporter know the report reached the staff (#80).
+    send_feedback(http, reporter).await;
+
+    Ok(())
 }
 
 /// Convenience used by the event router.
@@ -318,5 +366,101 @@ mod tests {
         assert_eq!(guild_id_from("42").map(|id| id.get()), Some(42));
         assert_eq!(guild_id_from("not-a-number"), None);
         assert_eq!(guild_id_from(""), None);
+    }
+
+    fn dm_message(id: u64, author: UserId, content: &str) -> serenity::Message {
+        let mut message = serenity::Message::default();
+        message.id = MessageId::new(id);
+        // `User` is non-exhaustive; build it from its Discord JSON shape.
+        message.author = serde_json::from_value(serde_json::json!({
+            "id": author.get().to_string(),
+            "username": "user",
+            "discriminator": "0",
+        }))
+        .expect("valid user json");
+        message.content = content.into();
+        message
+    }
+
+    fn dm_user() -> UserId {
+        UserId::new(7)
+    }
+
+    #[test]
+    fn the_first_reply_is_taken_even_before_the_first_poll() {
+        // #79: the waiter used to mark the newest author message as
+        // "seen" on the first pass, so a quick reply was swallowed and
+        // only a SECOND message was ever accepted.
+        let reply = dm_message(30, dm_user(), "the reason");
+        let after = Some(MessageId::new(20)); // the prompt baseline
+
+        assert_eq!(
+            first_reply_after(&[reply], dm_user(), after).as_deref(),
+            Some("the reason")
+        );
+    }
+
+    #[test]
+    fn older_conversation_messages_are_never_taken_as_the_reason() {
+        // #79: the old waiter returned the second-newest author message,
+        // which could be from a previous conversation (it went to the logs
+        // as a "reason").
+        let messages = vec![
+            dm_message(50, dm_user(), "the reason"), // the actual reply
+            dm_message(40, dm_user(), "old chat"),   // previous conversation
+            dm_message(30, dm_user(), "older chat"), // previous conversation
+        ];
+        let after = Some(MessageId::new(45)); // newer than the old chat
+
+        assert_eq!(
+            first_reply_after(&messages, dm_user(), after).as_deref(),
+            Some("the reason")
+        );
+    }
+
+    #[test]
+    fn only_messages_newer_than_the_baseline_count() {
+        let messages = vec![dm_message(10, dm_user(), "before the prompt")];
+
+        // Strictly newer: the baseline itself is excluded.
+        assert_eq!(
+            first_reply_after(&messages, dm_user(), Some(MessageId::new(10))),
+            None
+        );
+
+        // Without a baseline (fetch failed), the next message counts.
+        assert_eq!(
+            first_reply_after(&messages, dm_user(), None).as_deref(),
+            Some("before the prompt")
+        );
+    }
+
+    #[test]
+    fn the_prompt_and_other_people_are_not_replies() {
+        let reporter = dm_user();
+        let messages = vec![
+            dm_message(20, UserId::new(9), "someone else's message"),
+            dm_message(15, UserId::new(1), "the bot's prompt"),
+        ];
+        assert_eq!(
+            first_reply_after(&messages, reporter, Some(MessageId::new(10))),
+            None
+        );
+    }
+
+    #[test]
+    fn no_reply_yet_is_none() {
+        assert_eq!(
+            first_reply_after(&[], dm_user(), Some(MessageId::new(1))),
+            None
+        );
+    }
+
+    #[test]
+    fn the_feedback_text_resolves() {
+        // #80: the confirmation must be localized, never the raw key.
+        let feedback = report_feedback();
+        assert!(!feedback.contains("report.sent"), "{feedback}");
+        assert!(feedback.contains("staff"), "{feedback}");
     }
 }

@@ -148,6 +148,10 @@ reply.config.pearl_channel:
     en: "Pearls will be picked from %{channel}."
     pt-BR: "As pérolas serão coletadas de %{channel}."
 
+report.sent:
+    en: "Your report was sent to the staff. Thank you for helping!"
+    pt-BR: "Sua denúncia foi enviada para a staff. Obrigado por ajudar!"
+
 reply.autoemote.created:
     en: "Autoemote preset `%{name}` created."
     pt-BR: "Preset de autoemote `%{name}` criado."
