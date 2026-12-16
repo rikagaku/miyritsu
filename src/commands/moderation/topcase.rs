@@ -17,6 +17,18 @@ async fn handler(ctx: Context<'_>) -> Result<TopcaseHandler, BotErr> {
     ))
 }
 
+/// Refuse a channel that is not a forum channel (#88).
+async fn require_forum(forum: &serenity::GuildChannel) -> Result<(), BotErr> {
+    if forum.kind == serenity::ChannelType::Forum {
+        return Ok(());
+    }
+
+    Err(BotErr::user(
+        t!("error.channel.not_forum").to_string(),
+        crate::handlers::error::ErrorKind::InvalidValue,
+    ))
+}
+
 /// Manage topcases: one forum thread per moderation topic.
 #[poise::command(
     slash_command,
@@ -28,6 +40,10 @@ pub async fn topcase(_ctx: Context<'_>) -> Result<(), BotErr> {
 }
 
 /// Open a topcase thread for a topic.
+///
+/// The thread is created on Discord as a forum post and then indexed with
+/// its real id (#88); the starter message carries the topic so the post is
+/// readable on its own.
 #[poise::command(slash_command, guild_only)]
 pub async fn open(
     ctx: Context<'_>,
@@ -39,35 +55,80 @@ pub async fn open(
     matchs::ephemeral(&ctx, ephemeral).await?;
     let handler = handler(ctx).await?;
 
-    let now = ctx.created_at().to_utc();
-    let thread = NewThread {
-        guild_id: ctx
-            .guild_id()
-            .map(|g| g.get().to_string())
-            .unwrap_or_default(),
-        channel_id: forum.id.get().to_string(),
-        // The Discord thread id is created by Discord; the index records it
-        // once the thread exists. Here it is keyed by the topic until then.
-        thread_id: format!("{}-{}", forum.id.get(), topic),
-        name: title,
-        starter_message_id: None,
-        owner_id: ctx.author().id.get().to_string(),
-        tags: Vec::new(),
-        created_at: now,
-    };
+    require_forum(&forum).await?;
 
-    let created = handler
-        .open(&forum.id.get().to_string(), &topic, thread)
+    let now = ctx.created_at().to_utc();
+    let thread = crate::handlers::thread::validate_name(&title)?;
+
+    // Discord side first: a failure here must not leave an index entry.
+    let created = forum
+        .id
+        .create_forum_post(
+            ctx.serenity_context(),
+            serenity::CreateForumPost::new(
+                thread.clone(),
+                serenity::CreateMessage::new()
+                    .content(t!("topcase.thread_body", topic = topic).to_string()),
+            ),
+        )
+        .await?;
+    let starter = created.last_message_id.map(|id| id.get().to_string());
+
+    let indexed = handler
+        .open(
+            &forum.id.get().to_string(),
+            &topic,
+            NewThread {
+                guild_id: ctx
+                    .guild_id()
+                    .map(|g| g.get().to_string())
+                    .unwrap_or_default(),
+                channel_id: forum.id.get().to_string(),
+                thread_id: created.id.get().to_string(),
+                name: thread,
+                starter_message_id: starter,
+                owner_id: ctx.author().id.get().to_string(),
+                tags: Vec::new(),
+                created_at: now,
+            },
+        )
         .await?;
 
     ctx.say(t!(
         "reply.topcase.opened",
         topic = topic,
-        thread = created.thread.name
+        thread = indexed.thread.name
     ))
     .await?;
 
     Ok(())
+}
+
+/// A Discord-side edit before the index changes: the index stays truthful
+/// (#88). `None` means the topcase does not exist.
+async fn edit_on_discord(
+    ctx: Context<'_>,
+    forum: &serenity::GuildChannel,
+    topic: &str,
+    edit: impl FnOnce(serenity::EditThread) -> serenity::EditThread,
+) -> Result<bool, BotErr> {
+    let handler = handler(ctx).await?;
+    let Some(topcase) = handler.view(&forum.id.get().to_string(), topic).await? else {
+        return Ok(false);
+    };
+
+    let thread_id =
+        serenity::ChannelId::new(topcase.thread.thread_id.parse::<u64>().map_err(|_| {
+            BotErr::user(
+                t!("error.pearl.invalid_channel").to_string(),
+                crate::handlers::error::ErrorKind::CorruptedFile,
+            )
+        })?);
+    thread_id
+        .edit_thread(ctx.serenity_context(), edit(serenity::EditThread::new()))
+        .await?;
+
+    Ok(true)
 }
 
 /// Show a topic and its cases.
@@ -127,6 +188,13 @@ pub async fn rename(
     let handler = handler(ctx).await?;
 
     let channel_id = forum.id.get().to_string();
+    // Discord side first (#88); the index follows only on success.
+    if !edit_on_discord(ctx, &forum, &topic, |edit| edit.name(title.clone())).await? {
+        ctx.say(t!("reply.topcase.not_found", topic = topic))
+            .await?;
+        return Ok(());
+    }
+
     if handler.rename(&channel_id, &topic, &title).await?.is_some() {
         ctx.say(t!("reply.topcase.renamed", topic = topic, title = title))
             .await?;
@@ -150,6 +218,13 @@ pub async fn archive(
     let handler = handler(ctx).await?;
 
     let channel_id = forum.id.get().to_string();
+    // Discord side first (#88).
+    if !edit_on_discord(ctx, &forum, &topic, |edit| edit.archived(true)).await? {
+        ctx.say(t!("reply.topcase.not_found", topic = topic))
+            .await?;
+        return Ok(());
+    }
+
     if handler.archive(&channel_id, &topic).await?.is_some() {
         ctx.say(t!("reply.topcase.archived", topic = topic)).await?;
     } else {
@@ -172,6 +247,13 @@ pub async fn lock(
     let handler = handler(ctx).await?;
 
     let channel_id = forum.id.get().to_string();
+    // Discord side first (#88).
+    if !edit_on_discord(ctx, &forum, &topic, |edit| edit.locked(true)).await? {
+        ctx.say(t!("reply.topcase.not_found", topic = topic))
+            .await?;
+        return Ok(());
+    }
+
     if handler.lock(&channel_id, &topic).await?.is_some() {
         ctx.say(t!("reply.topcase.locked", topic = topic)).await?;
     } else {

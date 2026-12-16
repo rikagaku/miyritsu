@@ -16,17 +16,68 @@ async fn handler(ctx: Context<'_>) -> Result<RequestHandler, BotErr> {
     ))
 }
 
-fn new_thread(ctx: Context<'_>, forum: &serenity::GuildChannel, subject: &str) -> NewThread {
+/// Refuse a channel that is not a forum channel (#88).
+async fn require_forum(forum: &serenity::GuildChannel) -> Result<(), BotErr> {
+    if forum.kind == serenity::ChannelType::Forum {
+        return Ok(());
+    }
+
+    Err(BotErr::user(
+        t!("error.channel.not_forum").to_string(),
+        crate::handlers::error::ErrorKind::InvalidValue,
+    ))
+}
+
+/// Create the thread on Discord and return it with its starter message.
+///
+/// The thread is created as a forum post (#88); the starter body makes the
+/// post readable on its own.
+async fn create_thread(
+    ctx: Context<'_>,
+    forum: &serenity::GuildChannel,
+    subject: &str,
+    starter_body: String,
+) -> Result<(serenity::GuildChannel, String), BotErr> {
+    let created = forum
+        .id
+        .create_forum_post(
+            ctx.serenity_context(),
+            serenity::CreateForumPost::new(
+                subject.to_string(),
+                serenity::CreateMessage::new().content(starter_body),
+            ),
+        )
+        .await?;
+
+    let starter = created
+        .last_message_id
+        .map(|id| id.get().to_string())
+        .ok_or_else(|| {
+            BotErr::internal(
+                "forum post was created without a starter message",
+                crate::handlers::error::ErrorKind::NotFound,
+            )
+        })?;
+
+    Ok((created, starter))
+}
+
+fn indexed_thread(
+    ctx: Context<'_>,
+    forum: &serenity::GuildChannel,
+    thread: &serenity::GuildChannel,
+    starter: String,
+    name: &str,
+) -> NewThread {
     NewThread {
         guild_id: ctx
             .guild_id()
             .map(|g| g.get().to_string())
             .unwrap_or_default(),
         channel_id: forum.id.get().to_string(),
-        // The real thread id comes from Discord once the thread exists.
-        thread_id: format!("{}-{}", forum.id.get(), ctx.author().id.get()),
-        name: subject.to_string(),
-        starter_message_id: None,
+        thread_id: thread.id.get().to_string(),
+        name: name.to_string(),
+        starter_message_id: Some(starter),
         owner_id: ctx.author().id.get().to_string(),
         tags: Vec::new(),
         created_at: ctx.created_at().to_utc(),
@@ -44,6 +95,8 @@ pub async fn ticket(
     matchs::ephemeral(&ctx, ephemeral).await?;
     let handler = handler(ctx).await?;
 
+    require_forum(&forum).await?;
+
     let open = handler
         .open_tickets(
             &forum.id.get().to_string(),
@@ -51,12 +104,27 @@ pub async fn ticket(
         )
         .await?;
 
-    let thread = new_thread(ctx, &forum, &subject);
+    let subject = crate::handlers::thread::validate_name(&subject)?;
+
+    // Discord side first (#88): a real forum post the staff can read.
+    let (thread, starter) = create_thread(
+        ctx,
+        &forum,
+        &subject,
+        t!(
+            "ticket.starter",
+            author = ctx.author().id.get(),
+            subject = subject
+        )
+        .to_string(),
+    )
+    .await?;
+
     let opened = handler
         .open_ticket(
             &ctx.author().id.get().to_string(),
             &subject,
-            thread,
+            indexed_thread(ctx, &forum, &thread, starter, &subject),
             open.len(),
         )
         .await?;
@@ -78,65 +146,114 @@ pub async fn suggest(
     matchs::ephemeral(&ctx, ephemeral).await?;
     let handler = handler(ctx).await?;
 
-    let thread = new_thread(ctx, &forum, &subject);
+    require_forum(&forum).await?;
+
+    let subject = crate::handlers::thread::validate_name(&subject)?;
+
+    // Discord side first (#88): the suggestion lives in the forum post, so
+    // the tally reads the thread's starter message.
+    let (thread, starter) = create_thread(
+        ctx,
+        &forum,
+        &subject,
+        crate::handlers::request::render_suggestion(
+            &ctx.author().id.get().to_string(),
+            &subject,
+            &body,
+        ),
+    )
+    .await?;
+
     let opened = handler
-        .open_suggestion(&ctx.author().id.get().to_string(), &subject, thread)
+        .open_suggestion(
+            &ctx.author().id.get().to_string(),
+            &subject,
+            indexed_thread(ctx, &forum, &thread, starter, &subject),
+        )
         .await?;
 
-    let rendered = crate::handlers::request::render_suggestion(
-        &ctx.author().id.get().to_string(),
-        &opened.name,
-        &body,
-    );
-
-    // React with the vote pair so the community can tally straight away.
-    let sent = ctx.say(rendered).await?;
-    let message = sent.into_message().await?;
-    if let Err(err) = message
-        .react(
-            ctx.http(),
+    // Seed the vote pair on the starter message so the community can vote
+    // straight away. Failure to seed is logged: the votes can still be cast.
+    if let Some(starter_id) = thread.last_message_id {
+        for emoji in [
             serenity::all::ReactionType::Unicode(crate::handlers::request::VOTE_UP.to_string()),
-        )
-        .await
-    {
-        tracing::warn!(%err, "failed to add the upvote reaction");
-    }
-    if let Err(err) = message
-        .react(
-            ctx.http(),
             serenity::all::ReactionType::Unicode(crate::handlers::request::VOTE_DOWN.to_string()),
-        )
-        .await
-    {
-        tracing::warn!(%err, "failed to add the downvote reaction");
+        ] {
+            if let Err(err) = thread
+                .id
+                .create_reaction(ctx.http(), starter_id, emoji)
+                .await
+            {
+                tracing::warn!(%err, "failed to seed a suggestion vote reaction");
+            }
+        }
     }
 
+    ctx.say(t!(
+        "reply.suggest.opened",
+        subject = opened.name,
+        thread = thread.id.get()
+    ))
+    .await?;
     Ok(())
 }
 
-/// Show the vote tally of a suggestion message.
+/// Show the vote tally of a suggestion thread.
+///
+/// Without arguments the command resolves the current thread: the tally
+/// reads the suggestion's starter message (#88). With an id, that message
+/// is tallied directly.
 #[poise::command(slash_command, guild_only)]
 pub async fn tally(
     ctx: Context<'_>,
-    #[description = "Message id (or link) of the suggestion"] message_id: String,
+    #[description = "Message id (or link) of the suggestion"] message_id: Option<String>,
     #[description = "Hide the reply?"] ephemeral: Option<bool>,
 ) -> Result<(), BotErr> {
     matchs::ephemeral(&ctx, ephemeral).await?;
 
-    let id = message_id
-        .trim()
-        .rsplit('/')
-        .next()
-        .and_then(|value| value.parse::<u64>().ok())
-        .map(serenity::all::MessageId::new)
-        .ok_or_else(|| {
-            BotErr::user(
-                t!("reply.suggest.invalid_message").to_string(),
-                crate::handlers::error::ErrorKind::InvalidValue,
-            )
-        })?;
+    let target = match message_id {
+        Some(raw) => raw
+            .trim()
+            .rsplit('/')
+            .next()
+            .and_then(|value| value.parse::<u64>().ok())
+            .ok_or_else(|| {
+                BotErr::user(
+                    t!("reply.suggest.invalid_message").to_string(),
+                    crate::handlers::error::ErrorKind::InvalidValue,
+                )
+            })?,
+        None => {
+            // Resolve the current thread's starter message.
+            let indexed = ctx
+                .data()
+                .repositories
+                .threads
+                .find(
+                    &ctx.guild_id()
+                        .map(|g| g.get().to_string())
+                        .unwrap_or_default(),
+                    &ctx.channel_id().get().to_string(),
+                )
+                .await?
+                .and_then(|thread| thread.starter_message_id)
+                .ok_or_else(|| {
+                    BotErr::user(
+                        t!("reply.suggest.no_thread").to_string(),
+                        crate::handlers::error::ErrorKind::NotFound,
+                    )
+                })?;
 
-    let message = ctx.channel_id().message(ctx.http(), id).await?;
+            indexed.parse::<u64>().map_err(|_| {
+                BotErr::user(
+                    t!("reply.suggest.invalid_message").to_string(),
+                    crate::handlers::error::ErrorKind::InvalidValue,
+                )
+            })?
+        }
+    };
+
+    let message = ctx.channel_id().message(ctx.http(), target).await?;
 
     let counts: Vec<(String, i64)> = message
         .reactions

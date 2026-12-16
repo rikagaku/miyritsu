@@ -243,6 +243,22 @@ error.feedback.too_short:
 error.movecontent.same_channel:
     en: "The origin and destination must differ."
     pt-BR: "A origem e o destino devem ser diferentes."
+error.channel.not_forum:
+    en: "That channel is not a forum channel."
+    pt-BR: "Esse canal não é um canal de fórum."
+
+topcase.thread_body:
+    en: "**Topcase `%{topic}`**\n\nCases of this topic are attached here by the staff with `/topcase assign`."
+    pt-BR: "**Topcase `%{topic}`**\n\nOs casos deste tópico são anexados aqui pela staff com `/topcase assign`."
+ticket.starter:
+    en: "Ticket **%{subject}** opened by <@%{author}>.\n\nThe staff will follow up here."
+    pt-BR: "Ticket **%{subject}** aberto por <@%{author}>.\n\nA staff dará continuidade por aqui."
+reply.suggest.no_thread:
+    en: "Run this inside a suggestion thread, or pass the message id."
+    pt-BR: "Use isto dentro da thread da sugestão, ou passe o id da mensagem."
+reply.suggest.opened:
+    en: "Suggestion **%{subject}** opened: <#%{thread}>."
+    pt-BR: "Sugestão **%{subject}** aberta: <#%{thread}>."
 reply.unsend.not_found:
     en: "No bot message with that id in this channel."
     pt-BR: "Nenhuma mensagem do bot com esse id neste canal."
