@@ -48,7 +48,11 @@ impl RequestKind {
 pub fn validate_subject(subject: &str) -> Result<String, BotErr> {
     validate_name(subject).map_err(|_| {
         BotErr::user(
-            "a ticket or suggestion needs a subject of at most 100 characters",
+            t!(
+                "error.request.subject",
+                max = crate::handlers::thread::MAX_NAME_LEN
+            )
+            .to_string(),
             ErrorKind::InvalidValue,
         )
     })

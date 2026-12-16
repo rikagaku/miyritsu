@@ -14,6 +14,7 @@ _version: 2
 
 command.general.ephemeral_description:
     en: "Do you want to hide this message?"
+    pt-BR: "Você quer esconder esta mensagem?"
 
 
 
@@ -28,11 +29,13 @@ command.kick.user.name:
     pt-BR: "usuário"
 command.kick.user.description:
     en: "Who do you want to kick?"
+    pt-BR: "Quem você deseja remover?"
 command.kick.reason.name:
     en: "reason"
     pt-BR: "motivo"
 command.kick.reason.description:
     en: "What is the reason?"
+    pt-BR: "Qual é o motivo?"
 command.prevent.name:
     en: "prevent"
     pt-BR: "prevenir"

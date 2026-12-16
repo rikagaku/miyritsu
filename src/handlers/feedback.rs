@@ -27,7 +27,7 @@ pub fn sanitize(message: &str) -> Result<String, BotErr> {
 
     if trimmed.chars().count() < MIN_LEN {
         return Err(BotErr::user(
-            format!("feedback must be at least {MIN_LEN} characters"),
+            t!("error.feedback.too_short", min = MIN_LEN).to_string(),
             ErrorKind::InvalidValue,
         ));
     }

@@ -13,14 +13,20 @@ pub fn limit_to_millis(limit: &str) -> Result<i64, BotErr> {
     let compact: String = limit.chars().filter(|c| !c.is_whitespace()).collect();
 
     if compact.is_empty() {
-        return Err(BotErr::user("empty limit", ErrorKind::EmptyValue));
+        return Err(BotErr::user(
+            t!("error.duration.empty").to_string(),
+            ErrorKind::EmptyValue,
+        ));
     }
 
     let tokens = tokenize(&compact)?;
     let total = tokens.into_iter().try_fold(0i64, apply)?;
 
     if total < 0 {
-        return Err(BotErr::user("limit is negative", ErrorKind::InvalidValue));
+        return Err(BotErr::user(
+            t!("error.duration.negative").to_string(),
+            ErrorKind::InvalidValue,
+        ));
     }
 
     Ok(total)
@@ -45,9 +51,12 @@ fn tokenize(compact: &str) -> Result<Vec<Token>, BotErr> {
         let number = take_while(&mut chars, |ch| ch.is_ascii_digit());
         let unit = take_while(&mut chars, |ch| ch.is_ascii_alphabetic());
 
-        let value: i64 = number
-            .parse()
-            .map_err(|_| BotErr::user("invalid limit number", ErrorKind::SyntaxError))?;
+        let value: i64 = number.parse().map_err(|_| {
+            BotErr::user(
+                t!("error.duration.invalid_number").to_string(),
+                ErrorKind::SyntaxError,
+            )
+        })?;
         tokens.push((sign, value, unit));
         sign = '+';
     }
@@ -73,9 +82,12 @@ fn take_while(
 
 /// Apply one token to the running total.
 fn apply(total: i64, (sign, value, unit): Token) -> Result<i64, BotErr> {
-    let amount = value
-        .checked_mul(unit_to_millis(&unit)?)
-        .ok_or_else(|| BotErr::user("limit overflow", ErrorKind::InvalidValue))?;
+    let amount = value.checked_mul(unit_to_millis(&unit)?).ok_or_else(|| {
+        BotErr::user(
+            t!("error.duration.overflow").to_string(),
+            ErrorKind::InvalidValue,
+        )
+    })?;
 
     Ok(if sign == '-' {
         total - amount
@@ -95,7 +107,7 @@ fn unit_to_millis(unit: &str) -> Result<i64, BotErr> {
         "y" => 31_536_000_000,
         _ => {
             return Err(BotErr::user(
-                format!("unknown unit `{unit}`"),
+                t!("error.duration.unknown_unit", unit = unit).to_string(),
                 ErrorKind::SyntaxError,
             ))
         }
@@ -108,7 +120,12 @@ pub fn expiration(created_at: DateTime<Utc>, limit: &str) -> Result<DateTime<Utc
     let millis = limit_to_millis(limit)?;
     created_at
         .checked_add_signed(Duration::milliseconds(millis))
-        .ok_or_else(|| BotErr::user("limit overflows the date range", ErrorKind::InvalidValue))
+        .ok_or_else(|| {
+            BotErr::user(
+                t!("error.duration.overflow").to_string(),
+                ErrorKind::InvalidValue,
+            )
+        })
 }
 
 /// Discord's hard cap for member timeouts.
@@ -127,7 +144,7 @@ pub fn timeout_expiration(created_at: DateTime<Utc>, limit: &str) -> Result<Date
 
     if expires_at > cap {
         return Err(BotErr::user(
-            format!("member timeouts last at most {TIMEOUT_CAP_DAYS} days (Discord's cap)"),
+            t!("error.duration.timeout_cap", days = TIMEOUT_CAP_DAYS).to_string(),
             ErrorKind::InvalidValue,
         ));
     }

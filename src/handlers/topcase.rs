@@ -25,14 +25,14 @@ pub fn validate_topic(topic: &str) -> Result<String, BotErr> {
 
     if topic.is_empty() {
         return Err(BotErr::user(
-            "a topcase needs a topic",
+            t!("error.topcase.topic_required").to_string(),
             ErrorKind::EmptyValue,
         ));
     }
 
     if topic.chars().count() > MAX_TOPIC_LEN {
         return Err(BotErr::user(
-            format!("topics are at most {MAX_TOPIC_LEN} characters"),
+            t!("error.topcase.topic_length", max = MAX_TOPIC_LEN).to_string(),
             ErrorKind::InvalidValue,
         ));
     }
@@ -42,7 +42,7 @@ pub fn validate_topic(topic: &str) -> Result<String, BotErr> {
         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
     {
         return Err(BotErr::user(
-            "topics use lowercase letters, digits and dashes",
+            t!("error.topcase.topic_charset").to_string(),
             ErrorKind::InvalidValue,
         ));
     }
@@ -113,7 +113,7 @@ impl TopcaseHandler {
 
         if self.find_thread(channel_id, &topic).await?.is_some() {
             return Err(BotErr::user(
-                format!("a topcase for `{topic}` already exists"),
+                t!("error.topcase.already_exists", topic = topic).to_string(),
                 ErrorKind::AlreadyExists,
             ));
         }
