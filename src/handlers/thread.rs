@@ -25,12 +25,15 @@ pub fn validate_name(name: &str) -> Result<String, BotErr> {
     let trimmed = name.trim();
 
     if trimmed.is_empty() {
-        return Err(BotErr::user("a thread needs a name", ErrorKind::EmptyValue));
+        return Err(BotErr::user(
+            t!("error.thread.name_required").to_string(),
+            ErrorKind::EmptyValue,
+        ));
     }
 
     if trimmed.chars().count() > MAX_NAME_LEN {
         return Err(BotErr::user(
-            format!("thread names are at most {MAX_NAME_LEN} characters"),
+            t!("error.thread.name_length", max = MAX_NAME_LEN).to_string(),
             ErrorKind::InvalidValue,
         ));
     }
@@ -54,7 +57,7 @@ pub fn validate_tags(tags: &[String]) -> Result<Vec<String>, BotErr> {
 
     if clean.len() > MAX_TAGS {
         return Err(BotErr::user(
-            format!("a thread carries at most {MAX_TAGS} tags"),
+            t!("error.thread.tag_count", max = MAX_TAGS).to_string(),
             ErrorKind::InvalidValue,
         ));
     }

@@ -162,7 +162,7 @@ pub async fn movecontent(
 
     if origin.id == destination.id {
         return Err(BotErr::user(
-            "origin and destination must differ",
+            t!("error.movecontent.same_channel").to_string(),
             ErrorKind::InvalidValue,
         ));
     }

@@ -15,17 +15,13 @@ syntax.emoji.is_not:
 
 command.only_server:
     en: "This command can only be used in a server!"
+    pt-BR: "Este comando só pode ser usado em um servidor!"
 
 log.current.gateway_heartbeat:
     en: "The current gateway heartbeat is $%{heartbeat}ms!"
     pt-BR: "O gateway heartbeat atual é $%{heartbeat}ms!"
 
 
-reply.kick.success:
-    en: "User has been kicked!"
-reply.prevent.success:
-    en: "User has been prevented!"
-    pt-BR: "Usuário foi prevenido!"
 reply.internal_error:
     en: "Something went wrong. The developer has been notified."
     pt-BR: "Algo deu errado. O desenvolvedor foi avisado."
@@ -171,6 +167,78 @@ reply.moderation.above_invoker:
 reply.moderation.above_bot:
     en: "That member is above me; I cannot act on them."
     pt-BR: "Esse membro está acima de mim; não posso agir sobre ele."
+
+# Validation errors surfaced to users through BotErr::user; each carries a
+# localized message for the user and the technical detail for the log.
+error.duration.empty:
+    en: "The duration is empty."
+    pt-BR: "A duração está vazia."
+error.duration.negative:
+    en: "The duration cannot be negative."
+    pt-BR: "A duração não pode ser negativa."
+error.duration.invalid_number:
+    en: "Invalid duration number."
+    pt-BR: "Número de duração inválido."
+error.duration.unknown_unit:
+    en: "Unknown unit `%{unit}`."
+    pt-BR: "Unidade desconhecida `%{unit}`."
+error.duration.overflow:
+    en: "The duration is too large."
+    pt-BR: "A duração é grande demais."
+error.duration.timeout_cap:
+    en: "Member timeouts last at most %{days} days (Discord's cap)."
+    pt-BR: "Tempos de silenciamento duram no máximo %{days} dias (limite do Discord)."
+error.preset.name_length:
+    en: "Preset names must be 1-50 characters."
+    pt-BR: "Nomes de preset devem ter de 1 a 50 caracteres."
+error.preset.name_charset:
+    en: "Preset names may only contain letters, numbers and underscores."
+    pt-BR: "Nomes de preset só podem conter letras, números e sublinhados."
+error.preset.kind_mismatch:
+    en: "This handler only creates %{kind} presets."
+    pt-BR: "Este handler só cria presets de %{kind}."
+error.preset.report_channel_equal:
+    en: "The report channel must differ from the watched channel."
+    pt-BR: "O canal de report deve ser diferente do canal vigiado."
+error.preset.already_exists:
+    en: "A preset named `%{name}` already exists."
+    pt-BR: "Já existe um preset chamado `%{name}`."
+error.preset.not_found:
+    en: "Preset `%{name}` was not found."
+    pt-BR: "O preset `%{name}` não foi encontrado."
+error.preset.revert_only_report:
+    en: "Only report presets have reports to revert."
+    pt-BR: "Só presets de report têm denúncias para reverter."
+error.thread.name_required:
+    en: "A thread needs a name."
+    pt-BR: "A thread precisa de um nome."
+error.thread.name_length:
+    en: "Thread names are at most %{max} characters."
+    pt-BR: "Nomes de thread têm no máximo %{max} caracteres."
+error.thread.tag_count:
+    en: "A thread carries at most %{max} tags."
+    pt-BR: "A thread leva no máximo %{max} tags."
+error.request.subject:
+    en: "A ticket or suggestion needs a subject of at most %{max} characters."
+    pt-BR: "Um ticket ou sugestão precisa de um assunto de no máximo %{max} caracteres."
+error.topcase.topic_required:
+    en: "A topcase needs a topic."
+    pt-BR: "O topcase precisa de um tópico."
+error.topcase.topic_length:
+    en: "Topics are at most %{max} characters."
+    pt-BR: "Tópicos têm no máximo %{max} caracteres."
+error.topcase.topic_charset:
+    en: "Topics use lowercase letters, digits and dashes."
+    pt-BR: "Tópicos usam letras minúsculas, números e traços."
+error.topcase.already_exists:
+    en: "A topcase for `%{topic}` already exists."
+    pt-BR: "Já existe um topcase para `%{topic}`."
+error.feedback.too_short:
+    en: "Feedback must be at least %{min} characters."
+    pt-BR: "O feedback deve ter pelo menos %{min} caracteres."
+error.movecontent.same_channel:
+    en: "The origin and destination must differ."
+    pt-BR: "A origem e o destino devem ser diferentes."
 reply.unsend.not_found:
     en: "No bot message with that id in this channel."
     pt-BR: "Nenhuma mensagem do bot com esse id neste canal."

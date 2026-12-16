@@ -110,6 +110,7 @@ fn valid_name(key: &str, locale: &str) -> Option<String> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)] // tests may unwrap: a panic fails the test, not the service (#83)
 mod tests {
     use super::*;
 
@@ -170,6 +171,45 @@ mod tests {
         );
         // A missing key must not resolve to itself.
         assert_eq!(lookup("command.does_not_exist.name", "en"), None);
+    }
+
+    #[test]
+    fn both_locales_define_the_same_key_set() {
+        // The standard requires both locales to ship complete and updated
+        // together: no string may land in only one catalog. Every key that
+        // exists must resolve in both locales.
+        let mut keys = std::collections::BTreeSet::new();
+        for file in [
+            "locales/command.yml",
+            "locales/error.yml",
+            "locales/log.yml",
+        ] {
+            for line in std::fs::read_to_string(file).unwrap().lines() {
+                let line = line.trim_end();
+                if line.starts_with('#') {
+                    continue;
+                }
+                // Top-level `key:` lines carry the full translation key.
+                if let Some(key) = line.strip_suffix(':') {
+                    if !line.starts_with(' ') && key.contains('.') {
+                        keys.insert(key.to_string());
+                    }
+                }
+            }
+        }
+
+        assert!(!keys.is_empty(), "no translation keys were parsed");
+
+        for key in keys {
+            assert!(
+                lookup(&key, "en").is_some(),
+                "missing en translation for `{key}`"
+            );
+            assert!(
+                lookup(&key, "pt-BR").is_some(),
+                "missing pt-BR translation for `{key}`"
+            );
+        }
     }
 
     #[test]

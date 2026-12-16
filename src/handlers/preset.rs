@@ -36,7 +36,7 @@ pub struct PresetEdit {
 /// The user-facing error for a missing preset.
 fn not_found(name: &str) -> BotErr {
     BotErr::user(
-        format!("preset `{name}` was not found"),
+        t!("error.preset.not_found", name = name).to_string(),
         ErrorKind::NotFound,
     )
 }
@@ -66,14 +66,14 @@ const MAX_NAME_LEN: usize = 50;
 pub fn validate_name(name: &str) -> Result<(), BotErr> {
     if name.is_empty() || name.len() > MAX_NAME_LEN {
         return Err(BotErr::user(
-            "preset names must be 1-50 characters",
+            t!("error.preset.name_length").to_string(),
             ErrorKind::InvalidValue,
         ));
     }
 
     if !name.chars().all(|c| c.is_alphanumeric() || c == '_') {
         return Err(BotErr::user(
-            "preset names may only contain letters, numbers and underscores",
+            t!("error.preset.name_charset").to_string(),
             ErrorKind::InvalidValue,
         ));
     }
@@ -157,7 +157,7 @@ impl PresetHandler {
     pub async fn create(&self, new: NewPreset) -> Result<AutoReportPreset, BotErr> {
         if new.kind != self.kind {
             return Err(BotErr::user(
-                format!("this handler only creates {} presets", self.kind),
+                t!("error.preset.kind_mismatch", kind = self.kind).to_string(),
                 ErrorKind::InvalidValue,
             ));
         }
@@ -170,7 +170,7 @@ impl PresetHandler {
         // channel is reused and the check does not apply (#75).
         if new.kind == PresetKind::Report && new.chat_id == new.log_chat_id {
             return Err(BotErr::user(
-                "the report channel must differ from the watched channel",
+                t!("error.preset.report_channel_equal").to_string(),
                 ErrorKind::InvalidValue,
             ));
         }
@@ -181,7 +181,7 @@ impl PresetHandler {
         let all = self.repository.list(&self.guild_id).await?;
         if all.iter().any(|preset| preset.name == new.name) {
             return Err(BotErr::user(
-                format!("a preset named `{}` already exists", new.name),
+                t!("error.preset.already_exists", name = new.name).to_string(),
                 ErrorKind::AlreadyExists,
             ));
         }
@@ -234,7 +234,7 @@ impl PresetHandler {
         let all = self.repository.list(&self.guild_id).await?;
         if new_name != current && all.iter().any(|preset| preset.name == new_name) {
             return Err(BotErr::user(
-                format!("a preset named `{new_name}` already exists"),
+                t!("error.preset.already_exists", name = new_name).to_string(),
                 ErrorKind::AlreadyExists,
             ));
         }
@@ -245,7 +245,7 @@ impl PresetHandler {
     pub async fn remove(&self, name: &str) -> Result<(), BotErr> {
         self.find(name).await?.ok_or_else(|| {
             BotErr::user(
-                format!("preset `{name}` was not found"),
+                t!("error.preset.not_found", name = name).to_string(),
                 ErrorKind::NotFound,
             )
         })?;
@@ -263,14 +263,14 @@ impl PresetHandler {
     pub async fn revert_report(&self, name: &str, message_id: &str) -> Result<bool, BotErr> {
         if self.kind != PresetKind::Report {
             return Err(BotErr::user(
-                "only report presets have reports to revert",
+                t!("error.preset.revert_only_report").to_string(),
                 ErrorKind::InvalidValue,
             ));
         }
 
         self.find(name).await?.ok_or_else(|| {
             BotErr::user(
-                format!("preset `{name}` was not found"),
+                t!("error.preset.not_found", name = name).to_string(),
                 ErrorKind::NotFound,
             )
         })?;

@@ -4,99 +4,165 @@ _version: 2
 # Discord renders these; keep them user-facing and localized.
 
 log.case.opened.title:
+    pt-BR: "Novo caso #%{case}"
     en: "New case #%{case}"
 log.case.opened.description:
+    pt-BR: "Punição `%{kind}` aplicada."
     en: "Punishment `%{kind}` applied."
 log.case.undone.title:
+    pt-BR: "Caso #%{case} revogado"
     en: "Case #%{case} revoked"
 log.case.undone.description:
+    pt-BR: "Revogação registrada como caso #%{undo_case}."
     en: "Revocation recorded as case #%{undo_case}."
 log.case.reason_edited.title:
+    pt-BR: "Caso #%{case} atualizado"
     en: "Case #%{case} updated"
 log.case.reason_edited.description:
+    pt-BR: "Motivo alterado."
     en: "Reason changed."
 
 log.report.title:
+    pt-BR: "Nova denúncia"
     en: "New report"
 log.report.description:
+    pt-BR: "Denúncia pelo preset `%{preset}`."
     en: "Report through preset `%{preset}`."
 
 log.field.user:
+    pt-BR: "Usuário"
     en: "User"
 log.field.moderator:
+    pt-BR: "Moderador"
     en: "Moderator"
 log.field.reason:
+    pt-BR: "Motivo"
     en: "Reason"
 log.field.new_reason:
+    pt-BR: "Novo motivo"
     en: "New reason"
 log.field.reported_by:
+    pt-BR: "Denunciado por"
     en: "Reported by"
 log.field.message:
+    pt-BR: "Mensagem"
     en: "Message"
 
 log.feedback.origin.guild:
+    pt-BR: "servidor **%{name}**"
     en: "server **%{name}**"
 log.feedback.origin.guild_id:
+    pt-BR: "servidor `%{id}`"
     en: "server `%{id}`"
 log.feedback.origin.dm:
+    pt-BR: "mensagem direta"
     en: "direct message"
 log.feedback.developer:
+    pt-BR: "**Novo feedback** de <@%{author}> (%{origin})"
     en: "**New feedback** from <@%{author}> (%{origin})"
 
 log.field.kind:
+    pt-BR: "Tipo"
     en: "Type"
 
 case.embed.title:
+    pt-BR: "Caso %{case}"
     en: "Case %{case}"
 case.embed.created_at:
+    pt-BR: "Criado em"
     en: "Created at"
 case.embed.undone:
+    pt-BR: "Revogado"
     en: "Revoked"
 case.embed.yes:
+    pt-BR: "sim"
     en: "yes"
 case.embed.no:
+    pt-BR: "não"
     en: "no"
 case.embed.expires_at:
+    pt-BR: "Expira em"
     en: "Expires at"
 case.list.title:
+    pt-BR: "Casos de %{user}"
     en: "Cases of %{user}"
 case.list.empty:
+    pt-BR: "**Nenhum caso foi encontrado!**"
     en: "**No case was found!**"
 case.list.entry:
+    pt-BR: "### Caso %{case} (%{date})
+**Tipo**: `%{kind}`
+**Usuário**: <@%{user}>
+**Moderador**: <@%{moderator}>
+**Motivo**: %{reason}
+
+"
     en: "### Case %{case} (%{date})\n**Type**: `%{kind}`\n**User**: <@%{user}>\n**Moderator**: <@%{moderator}>\n**Reason**: %{reason}\n\n"
 case.list.footer:
+    pt-BR: "Página %{page}/%{total_pages} — %{total} caso(s)"
     en: "Page %{page}/%{total_pages} — %{total} case(s)"
 
 report.embed.title:
+    pt-BR: "Denúncia"
     en: "Report"
 report.embed.fallback:
+    pt-BR: "O usuário %{reported} foi denunciado por %{reporter}"
     en: "The user %{reported} was reported by %{reporter}"
 report.reason_prompt:
+    pt-BR: "Você está denunciando o usuário **%{reported_user}**, o que ele fez? (*máximo de %{max_len} caracteres*)
+
+:loudspeaker: | *Se você clicou sem querer ou não quer mais denunciar, pode ignorar esta mensagem.*"
     en: "You are reporting the user **%{reported_user}**, what did they do? (*maximum of %{max_len} characters*)\n\n:loudspeaker: | *If you clicked by mistake or no longer want to report, you can ignore this message.*"
 
 autoreport.describe.entry:
+    pt-BR: "### %{name}
+**Chat**: <#%{chat}>
+**Log**: <#%{log}>
+**Emoji**: %{emoji}
+**Denúncias**: %{reported}
+
+"
     en: "### %{name}\n**Chat**: <#%{chat}>\n**Log**: <#%{log}>\n**Emoji**: %{emoji}\n**Reported**: %{reported}\n\n"
 autoemote.list.title:
+    pt-BR: "Presets de autoemote"
     en: "Autoemote presets"
 autoemote.list.empty:
+    pt-BR: "Nenhum preset configurado."
     en: "No presets configured."
 autoemote.list.entry:
+    pt-BR: "### %{name}
+**Chat**: <#%{chat}>
+**Emoji**: %{emoji}
+"
     en: "### %{name}\n**Chat**: <#%{chat}>\n**Emoji**: %{emoji}\n"
 
 topcase.digest.empty:
+    pt-BR: "Nenhum caso está ligado ao tópico `%{topic}` ainda."
     en: "No case is attached to the topic `%{topic}` yet."
 topcase.digest.header:
+    pt-BR: "**Topcase `%{topic}`** — %{count} caso(s)"
     en: "**Topcase `%{topic}`** — %{count} case(s)"
 topcase.digest.entry:
+    pt-BR: "- **#%{case}** `%{kind}` — <@%{user}> por <@%{moderator}>: %{reason}"
     en: "- **#%{case}** `%{kind}` — <@%{user}> by <@%{moderator}>: %{reason}"
 pearl.embed.title:
+    pt-BR: "Pérola do passado"
     en: "Pearl from the past"
 pearl.embed.author:
+    pt-BR: "Autor"
     en: "Author"
 pearl.embed.jump:
+    pt-BR: "Pular"
     en: "Jump"
 pearl.embed.jump_link:
+    pt-BR: "abrir original"
     en: "open original"
 
 suggestion.body:
+    pt-BR: "**%{subject}** por <@%{author}>
+
+%{body}
+
+Reaja com 👍 ou 👎 para votar."
     en: "**%{subject}** by <@%{author}>\n\n%{body}\n\nReact with 👍 or 👎 to vote."
+
