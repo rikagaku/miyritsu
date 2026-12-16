@@ -54,7 +54,6 @@ pub async fn ticket(
     let thread = new_thread(ctx, &forum, &subject);
     let opened = handler
         .open_ticket(
-            &forum.id.get().to_string(),
             &ctx.author().id.get().to_string(),
             &subject,
             thread,
@@ -81,12 +80,7 @@ pub async fn suggest(
 
     let thread = new_thread(ctx, &forum, &subject);
     let opened = handler
-        .open_suggestion(
-            &forum.id.get().to_string(),
-            &ctx.author().id.get().to_string(),
-            &subject,
-            thread,
-        )
+        .open_suggestion(&ctx.author().id.get().to_string(), &subject, thread)
         .await?;
 
     let rendered = crate::handlers::request::render_suggestion(

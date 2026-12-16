@@ -1,18 +1,33 @@
 use super::*;
 
-fn row_to_preset(row: &sqlx::sqlite::SqliteRow) -> AutoReportPreset {
-    AutoReportPreset {
+use crate::db::domain::PresetKind;
+
+fn row_to_preset(row: &sqlx::sqlite::SqliteRow) -> Result<AutoReportPreset, BotErr> {
+    // A corrupted kind must not silently become a Report preset (#91):
+    // the row is skipped with a warning instead of guessed.
+    let kind: PresetKind = row.get::<String, _>("kind").parse().map_err(|_| {
+        BotErr::new(
+            format!(
+                "preset `{}` has an unknown kind",
+                row.get::<String, _>("name")
+            ),
+            crate::handlers::error::ErrorKind::CorruptedFile,
+            crate::handlers::error::ErrorOrigin::Internal,
+        )
+    })?;
+
+    Ok(AutoReportPreset {
         id: row.get("id"),
         guild_id: row.get("guild_id"),
         name: row.get("name"),
-        kind: row.get::<String, _>("kind").parse().unwrap_or_default(),
+        kind,
         chat_id: row.get("chat_id"),
         log_chat_id: row.get("log_chat_id"),
         emoji: row.get("emoji"),
         emoji_id: row.get("emoji_id"),
         custom_emoji: row.get::<i64, _>("custom_emoji") != 0,
         react_new_messages: row.get::<i64, _>("react_new_messages") != 0,
-    }
+    })
 }
 
 #[async_trait]
@@ -49,7 +64,18 @@ impl PresetRepository for SqlitePresetRepository {
                 .fetch_all(&self.pool)
                 .await?;
 
-        Ok(rows.iter().map(row_to_preset).collect())
+        rows.iter()
+            .map(|row| match row_to_preset(row) {
+                Ok(preset) => Ok(Some(preset)),
+                Err(err) => {
+                    // Corrupted data must not take the listing down, but
+                    // it is never silently guessed either (#91).
+                    tracing::warn!(%err, "skipping a preset with corrupt data");
+                    Ok(None)
+                }
+            })
+            .filter_map(Result::transpose)
+            .collect()
     }
 
     async fn delete(&self, guild_id: &str, name: &str) -> Result<(), BotErr> {

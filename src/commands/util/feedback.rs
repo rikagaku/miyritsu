@@ -1,5 +1,6 @@
 use crate::{
     handlers::{error::BotErr, feedback::FeedbackHandler},
+    utils::matchs,
     Context,
 };
 
@@ -13,11 +14,7 @@ pub async fn feedback(
     #[description = "Hide the reply?"] ephemeral: Option<bool>,
 ) -> Result<(), BotErr> {
     // In a server, defer ephemerally by default; in DMs the same call works.
-    if ephemeral.is_none() || ephemeral.unwrap_or(true) {
-        let _ = ctx.defer_ephemeral().await;
-    } else {
-        let _ = ctx.defer().await;
-    }
+    matchs::ephemeral(&ctx, ephemeral).await?;
 
     let handler = FeedbackHandler::new(ctx.data().repositories.feedback.clone());
 

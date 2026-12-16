@@ -289,10 +289,20 @@ impl PermissionsHandler {
     ///
     /// The content is written to a sibling temporary file first and then
     /// renamed over the target, so a crash mid-write never leaves a
-    /// truncated `permissions.json` behind.
+    /// truncated `permissions.json` behind. The temp name is unique per
+    /// call so concurrent saves never share a file (#91).
     pub fn save_to(&self, path: &str) -> Result<(), BotErr> {
         let json = self.to_json()?;
-        let tmp = format!("{path}.tmp");
+        // The temp name is unique per call so concurrent saves never share
+        // a file (#91).
+        let tmp = format!(
+            "{path}.{}-{}.tmp",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.subsec_nanos())
+                .unwrap_or_default()
+        );
 
         std::fs::write(&tmp, json).map_err(|e| {
             BotError::new(
@@ -510,7 +520,22 @@ mod tests {
         assert!(reloaded.can_view("111", "private_cmd", &[], false));
 
         // The temporary file is gone; only the target remains.
-        assert!(!std::path::Path::new(&format!("{path}.tmp")).exists());
+        let leftovers: Vec<_> = std::fs::read_dir(std::path::Path::new(path).parent().unwrap())
+            .unwrap()
+            .filter_map(|entry| {
+                let name = entry.unwrap().file_name().into_string().unwrap();
+                name.starts_with(
+                    std::path::Path::new(path)
+                        .file_name()
+                        .unwrap()
+                        .to_str()
+                        .unwrap(),
+                )
+                .then_some(name)
+            })
+            .filter(|name| name.ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "leftover temp files: {leftovers:?}");
         let _ = std::fs::remove_file(path);
     }
 }

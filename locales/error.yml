@@ -148,6 +148,10 @@ report.sent:
     en: "Your report was sent to the staff. Thank you for helping!"
     pt-BR: "Sua denúncia foi enviada para a staff. Obrigado por ajudar!"
 
+error.pearl.invalid_channel:
+    en: "The configured pearl channel is invalid; run /config pearl_channel again."
+    pt-BR: "O canal de pérolas configurado é inválido; use /config canal-de-pérolas novamente."
+
 reply.unsend.done:
     en: "Bot message removed."
     pt-BR: "Mensagem do bot removida."

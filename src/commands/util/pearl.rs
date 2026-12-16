@@ -153,7 +153,14 @@ pub async fn pearl(
                     )
                 })?;
 
-            ChannelId::new(configured.parse::<u64>().unwrap_or_default())
+            let channel = configured.parse::<u64>().map_err(|_| {
+                BotErr::user(
+                    t!("error.pearl.invalid_channel").to_string(),
+                    ErrorKind::CorruptedFile,
+                )
+            })?;
+
+            ChannelId::new(channel)
         }
     };
 

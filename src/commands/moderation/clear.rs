@@ -24,6 +24,9 @@ pub struct Candidate {
     pub id: MessageId,
     pub author_id: UserId,
     pub created_at: DateTime<Utc>,
+    /// Pinned messages are never deleted (#91): Discord's bulk delete
+    /// would also remove them.
+    pub pinned: bool,
 }
 
 /// How the selected messages will be deleted.
@@ -35,11 +38,11 @@ pub struct DeletionPlan {
     pub individual: Vec<MessageId>,
 }
 
-/// Keep only the messages authored by `author`.
+/// Keep the messages authored by `author`, excluding pinned ones (#91).
 pub fn filter_by_author(messages: &[Candidate], author: UserId) -> Vec<Candidate> {
     messages
         .iter()
-        .filter(|message| message.author_id == author)
+        .filter(|message| message.author_id == author && !message.pinned)
         .cloned()
         .collect()
 }
@@ -86,6 +89,7 @@ async fn recent_messages(
             id: message.id,
             author_id: message.author.id,
             created_at: message.timestamp.to_utc(),
+            pinned: message.pinned,
         })
         .collect())
 }
@@ -148,7 +152,21 @@ mod tests {
             id: MessageId::new(id),
             author_id: UserId::new(author),
             created_at: now - Duration::days(age_days),
+            pinned: false,
         }
+    }
+
+    #[test]
+    fn pinned_messages_are_never_deleted() {
+        // #91: Discord's bulk delete would also remove pinned messages.
+        let mut pinned = candidate(1, 111, 0);
+        pinned.pinned = true;
+        let messages = vec![pinned, candidate(2, 111, 0)];
+        let filtered = filter_by_author(&messages, UserId::new(111));
+        assert_eq!(
+            filtered.iter().map(|m| m.id.get()).collect::<Vec<_>>(),
+            vec![2]
+        );
     }
 
     #[test]
@@ -173,11 +191,13 @@ mod tests {
                 id: MessageId::new(1),
                 author_id: UserId::new(1),
                 created_at: now,
+                pinned: false,
             },
             Candidate {
                 id: MessageId::new(2),
                 author_id: UserId::new(1),
                 created_at: now - Duration::days(1),
+                pinned: false,
             },
         ];
         let plan = partition(&messages, now);
@@ -193,16 +213,19 @@ mod tests {
                 id: MessageId::new(1),
                 author_id: UserId::new(1),
                 created_at: now - Duration::days(BULK_AGE_DAYS + 1),
+                pinned: false,
             },
             Candidate {
                 id: MessageId::new(2),
                 author_id: UserId::new(1),
                 created_at: now,
+                pinned: false,
             },
             Candidate {
                 id: MessageId::new(3),
                 author_id: UserId::new(1),
                 created_at: now,
+                pinned: false,
             },
         ];
         let plan = partition(&messages, now);
@@ -218,6 +241,7 @@ mod tests {
             id: MessageId::new(9),
             author_id: UserId::new(1),
             created_at: now,
+            pinned: false,
         }];
         let plan = partition(&messages, now);
         assert!(plan.bulk.is_empty());
@@ -233,16 +257,19 @@ mod tests {
                 id: MessageId::new(1),
                 author_id: UserId::new(1),
                 created_at: now - Duration::days(BULK_AGE_DAYS),
+                pinned: false,
             },
             Candidate {
                 id: MessageId::new(2),
                 author_id: UserId::new(1),
                 created_at: now,
+                pinned: false,
             },
             Candidate {
                 id: MessageId::new(3),
                 author_id: UserId::new(1),
                 created_at: now,
+                pinned: false,
             },
         ];
         let plan = partition(&messages, now);
@@ -264,6 +291,7 @@ mod tests {
                 id: MessageId::new(i as u64 + 1),
                 author_id: UserId::new(1),
                 created_at: now,
+                pinned: false,
             })
             .collect();
 
