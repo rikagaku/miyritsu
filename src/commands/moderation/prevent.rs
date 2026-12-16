@@ -22,7 +22,8 @@ pub async fn prevent(
     let guild_id = matchs::required_guild_id(&ctx, &error_msg).await?;
 
     let created_at = ctx.created_at().to_utc();
-    let expires_at = duration::expiration(created_at, &limit)?;
+    // Discord caps member timeouts at 28 days (#85).
+    let expires_at = duration::timeout_expiration(created_at, &limit)?;
     let http = ctx.http();
 
     let mut member = guild_id.member(&http, user.id).await?;
