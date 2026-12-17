@@ -303,13 +303,11 @@ pub async fn report(
     Ok(())
 }
 
-/// Mark the message as reported and post the report.
+/// Mark the message as reported by the invoker and post the report.
 ///
-/// Returns `true` when this call reported the message; `false` when it was
-/// already reported (and the "already reported" reply was sent). The mark
-/// is the atomic claim (#87): the first caller reports, later ones are
-/// no-ops. A failed report delivery frees the message again so it can be
-/// reported later.
+/// The claim is per reporter (#94): the same person claiming again is the
+/// "already reported" reply, different people claim freely. A failed
+/// report delivery frees this reporter's claim.
 async fn record_and_send(
     ctx: Context<'_>,
     preset: &crate::db::domain::AutoReportPreset,
@@ -317,11 +315,12 @@ async fn record_and_send(
     message_id: serenity::all::MessageId,
     channel_id: serenity::all::ChannelId,
 ) -> Result<bool, BotErr> {
+    let reporter = ctx.author().id.get().to_string();
     let claimed = ctx
         .data()
         .repositories
         .presets
-        .mark_reported(&preset.guild_id, &preset.name, message_id_raw)
+        .mark_reported(&preset.guild_id, &preset.name, message_id_raw, &reporter)
         .await?;
 
     if !claimed {
@@ -345,7 +344,7 @@ async fn record_and_send(
             .data()
             .repositories
             .presets
-            .unmark_reported(&preset.guild_id, &preset.name, message_id_raw)
+            .unmark_own_report(&preset.guild_id, &preset.name, message_id_raw, &reporter)
             .await;
     }
 

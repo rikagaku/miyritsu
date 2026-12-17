@@ -10,7 +10,7 @@ use std::sync::Mutex;
 #[derive(Default)]
 struct FakePresets {
     stored: Mutex<Vec<AutoReportPreset>>,
-    reported: Mutex<Vec<(String, String, String)>>, // (guild, name, message)
+    reported: Mutex<Vec<(String, String, String, String)>>, // (guild, name, message, reporter)
 }
 
 #[async_trait]
@@ -44,12 +44,14 @@ impl PresetRepository for FakePresets {
         guild_id: &str,
         name: &str,
         message_id: &str,
+        reporter_id: &str,
     ) -> Result<bool, BotErr> {
         let mut reported = self.reported.lock().unwrap();
         let key = (
             guild_id.to_string(),
             name.to_string(),
             message_id.to_string(),
+            reporter_id.to_string(),
         );
         if reported.contains(&key) {
             return Ok(false);
@@ -64,15 +66,65 @@ impl PresetRepository for FakePresets {
         name: &str,
         message_id: &str,
     ) -> Result<bool, BotErr> {
+        let mut reported = self.reported.lock().unwrap();
+        let before = reported.len();
+        reported.retain(|(g, p, m, _)| !(g == guild_id && p == name && m == message_id));
+        Ok(reported.len() < before)
+    }
+
+    async fn unmark_own_report(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+        reporter_id: &str,
+    ) -> Result<bool, BotErr> {
         let key = (
             guild_id.to_string(),
             name.to_string(),
             message_id.to_string(),
+            reporter_id.to_string(),
         );
         let mut reported = self.reported.lock().unwrap();
         let before = reported.len();
         reported.retain(|k| *k != key);
         Ok(reported.len() < before)
+    }
+
+    async fn reporter_count(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+    ) -> Result<u64, BotErr> {
+        let count = self
+            .reported
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(g, p, m, _)| g == guild_id && p == name && m == message_id)
+            .count();
+        Ok(count as u64)
+    }
+
+    async fn report_log(
+        &self,
+        _guild_id: &str,
+        _name: &str,
+        _message_id: &str,
+    ) -> Result<Option<(String, String)>, BotErr> {
+        Ok(None)
+    }
+
+    async fn set_report_log(
+        &self,
+        _guild_id: &str,
+        _name: &str,
+        _message_id: &str,
+        _log_channel_id: &str,
+        _log_message_id: &str,
+    ) -> Result<(), BotErr> {
+        Ok(())
     }
 
     async fn move_reports(
@@ -82,7 +134,7 @@ impl PresetRepository for FakePresets {
         new_name: &str,
     ) -> Result<(), BotErr> {
         let mut reported = self.reported.lock().unwrap();
-        for (guild, preset, _) in reported.iter_mut() {
+        for (guild, preset, _, _) in reported.iter_mut() {
             if guild == guild_id && preset == old_name {
                 *preset = new_name.to_string();
             }
@@ -94,13 +146,13 @@ impl PresetRepository for FakePresets {
         self.reported
             .lock()
             .unwrap()
-            .retain(|(guild, preset, _)| !(guild == guild_id && preset == name));
+            .retain(|(guild, preset, _, _)| !(guild == guild_id && preset == name));
         Ok(())
     }
 
     async fn report_counts(&self, guild_id: &str) -> Result<Vec<(String, u64)>, BotErr> {
         let mut counts: Vec<(String, u64)> = Vec::new();
-        for (guild, preset, _) in self.reported.lock().unwrap().iter() {
+        for (guild, preset, _, _) in self.reported.lock().unwrap().iter() {
             if guild != guild_id {
                 continue;
             }

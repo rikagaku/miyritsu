@@ -58,13 +58,27 @@ CREATE TABLE IF NOT EXISTS case_messages (
     FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
 );
 
--- Reported-message tracking (#87): one row per reported message, keyed by
--- (guild, preset name). Atomic claims come from INSERT OR IGNORE and the
--- list never rides on the preset row, so loading presets stays O(1).
+-- Reported-message tracking (#87, #94): one row per reporter, keyed by
+-- (guild, preset name, message, reporter). Atomic claims come from INSERT
+-- OR IGNORE and the list never rides on the preset row, so loading presets
+-- stays O(1).
 CREATE TABLE IF NOT EXISTS reported_messages (
     guild_id    TEXT NOT NULL,
     preset_name TEXT NOT NULL,
     message_id  TEXT NOT NULL,
+    reporter_id TEXT NOT NULL,
+    PRIMARY KEY (guild_id, preset_name, message_id, reporter_id),
+    FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
+);
+
+-- The log embed of a reported message (#94): the first report posts it and
+-- every further reporter edits it in place, incrementing the counter.
+CREATE TABLE IF NOT EXISTS report_logs (
+    guild_id       TEXT NOT NULL,
+    preset_name    TEXT NOT NULL,
+    message_id     TEXT NOT NULL,
+    log_channel_id TEXT NOT NULL,
+    log_message_id TEXT NOT NULL,
     PRIMARY KEY (guild_id, preset_name, message_id),
     FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
 );

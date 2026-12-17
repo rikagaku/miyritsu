@@ -29,7 +29,6 @@ scripts/tmux-project.sh
 
 # Build output
 dist/
-docs/
 
 # Agent standards symlink (never committed)
 .agents

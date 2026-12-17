@@ -92,18 +92,21 @@ impl PresetRepository for SqlitePresetRepository {
         guild_id: &str,
         name: &str,
         message_id: &str,
+        reporter_id: &str,
     ) -> Result<bool, BotErr> {
         ensure_guild(&self.pool, guild_id).await?;
 
-        // INSERT OR IGNORE is the atomic claim (#87): the composite primary
-        // key makes the second concurrent writer a no-op.
+        // INSERT OR IGNORE is the atomic claim (#94): the primary key carries
+        // the reporter, so the same person claiming again is a no-op while
+        // different people claim freely.
         let result = sqlx::query(
-            "INSERT OR IGNORE INTO reported_messages (guild_id, preset_name, message_id)
-             VALUES (?1, ?2, ?3)",
+            "INSERT OR IGNORE INTO reported_messages (guild_id, preset_name, message_id, reporter_id)
+             VALUES (?1, ?2, ?3, ?4)",
         )
         .bind(guild_id)
         .bind(name)
         .bind(message_id)
+        .bind(reporter_id)
         .execute(&self.pool)
         .await?;
 
@@ -129,6 +132,92 @@ impl PresetRepository for SqlitePresetRepository {
         Ok(result.rows_affected() > 0)
     }
 
+    async fn unmark_own_report(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+        reporter_id: &str,
+    ) -> Result<bool, BotErr> {
+        let result = sqlx::query(
+            "DELETE FROM reported_messages
+             WHERE guild_id = ?1 AND preset_name = ?2 AND message_id = ?3 AND reporter_id = ?4",
+        )
+        .bind(guild_id)
+        .bind(name)
+        .bind(message_id)
+        .bind(reporter_id)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
+    async fn reporter_count(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+    ) -> Result<u64, BotErr> {
+        let row = sqlx::query(
+            "SELECT COUNT(*) AS count FROM reported_messages
+             WHERE guild_id = ?1 AND preset_name = ?2 AND message_id = ?3",
+        )
+        .bind(guild_id)
+        .bind(name)
+        .bind(message_id)
+        .fetch_one(&self.pool)
+        .await?;
+
+        Ok(row.get::<i64, _>("count") as u64)
+    }
+
+    async fn report_log(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+    ) -> Result<Option<(String, String)>, BotErr> {
+        let row = sqlx::query(
+            "SELECT log_channel_id, log_message_id FROM report_logs
+             WHERE guild_id = ?1 AND preset_name = ?2 AND message_id = ?3",
+        )
+        .bind(guild_id)
+        .bind(name)
+        .bind(message_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(|row| (row.get("log_channel_id"), row.get("log_message_id"))))
+    }
+
+    async fn set_report_log(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+        log_channel_id: &str,
+        log_message_id: &str,
+    ) -> Result<(), BotErr> {
+        ensure_guild(&self.pool, guild_id).await?;
+
+        sqlx::query(
+            "INSERT INTO report_logs (guild_id, preset_name, message_id, log_channel_id, log_message_id)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(guild_id, preset_name, message_id)
+             DO UPDATE SET log_channel_id = ?4, log_message_id = ?5",
+        )
+        .bind(guild_id)
+        .bind(name)
+        .bind(message_id)
+        .bind(log_channel_id)
+        .bind(log_message_id)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
+
     async fn move_reports(
         &self,
         guild_id: &str,
@@ -145,11 +234,27 @@ impl PresetRepository for SqlitePresetRepository {
         .execute(&self.pool)
         .await?;
 
+        sqlx::query(
+            "UPDATE report_logs SET preset_name = ?3
+             WHERE guild_id = ?1 AND preset_name = ?2",
+        )
+        .bind(guild_id)
+        .bind(old_name)
+        .bind(new_name)
+        .execute(&self.pool)
+        .await?;
+
         Ok(())
     }
 
     async fn clear_reports(&self, guild_id: &str, name: &str) -> Result<(), BotErr> {
         sqlx::query("DELETE FROM reported_messages WHERE guild_id = ?1 AND preset_name = ?2")
+            .bind(guild_id)
+            .bind(name)
+            .execute(&self.pool)
+            .await?;
+
+        sqlx::query("DELETE FROM report_logs WHERE guild_id = ?1 AND preset_name = ?2")
             .bind(guild_id)
             .bind(name)
             .execute(&self.pool)
