@@ -178,3 +178,6 @@ impl PresetRepository for SqlitePresetRepository {
             .collect())
     }
 }
+
+#[cfg(test)]
+mod tests;
