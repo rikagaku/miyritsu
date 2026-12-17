@@ -198,6 +198,59 @@ pub async fn suggest(
     Ok(())
 }
 
+/// The numeric tail of a message id or link, when it parses.
+pub fn tail_message_id(raw: &str) -> Option<u64> {
+    raw.trim()
+        .rsplit('/')
+        .next()
+        .and_then(|value| value.parse::<u64>().ok())
+}
+
+/// Which message the tally reads.
+///
+/// With an explicit id or link, that message; otherwise the starter
+/// message of the suggestion thread the command was run in (#88).
+async fn tally_target(
+    ctx: Context<'_>,
+    requested: Option<String>,
+) -> Result<serenity::all::MessageId, BotErr> {
+    let invalid = || {
+        BotErr::user(
+            t!("reply.suggest.invalid_message").to_string(),
+            crate::handlers::error::ErrorKind::InvalidValue,
+        )
+    };
+
+    let Some(raw) = requested else {
+        let indexed = ctx
+            .data()
+            .repositories
+            .threads
+            .find(
+                &ctx.guild_id()
+                    .map(|g| g.get().to_string())
+                    .unwrap_or_default(),
+                &ctx.channel_id().get().to_string(),
+            )
+            .await?
+            .and_then(|thread| thread.starter_message_id)
+            .ok_or_else(|| {
+                BotErr::user(
+                    t!("reply.suggest.no_thread").to_string(),
+                    crate::handlers::error::ErrorKind::NotFound,
+                )
+            })?;
+
+        return tail_message_id(&indexed)
+            .map(serenity::all::MessageId::new)
+            .ok_or_else(invalid);
+    };
+
+    tail_message_id(&raw)
+        .map(serenity::all::MessageId::new)
+        .ok_or_else(invalid)
+}
+
 /// Show the vote tally of a suggestion thread.
 ///
 /// Without arguments the command resolves the current thread: the tally
@@ -211,47 +264,7 @@ pub async fn tally(
 ) -> Result<(), BotErr> {
     matchs::ephemeral(&ctx, ephemeral).await?;
 
-    let target = match message_id {
-        Some(raw) => raw
-            .trim()
-            .rsplit('/')
-            .next()
-            .and_then(|value| value.parse::<u64>().ok())
-            .ok_or_else(|| {
-                BotErr::user(
-                    t!("reply.suggest.invalid_message").to_string(),
-                    crate::handlers::error::ErrorKind::InvalidValue,
-                )
-            })?,
-        None => {
-            // Resolve the current thread's starter message.
-            let indexed = ctx
-                .data()
-                .repositories
-                .threads
-                .find(
-                    &ctx.guild_id()
-                        .map(|g| g.get().to_string())
-                        .unwrap_or_default(),
-                    &ctx.channel_id().get().to_string(),
-                )
-                .await?
-                .and_then(|thread| thread.starter_message_id)
-                .ok_or_else(|| {
-                    BotErr::user(
-                        t!("reply.suggest.no_thread").to_string(),
-                        crate::handlers::error::ErrorKind::NotFound,
-                    )
-                })?;
-
-            indexed.parse::<u64>().map_err(|_| {
-                BotErr::user(
-                    t!("reply.suggest.invalid_message").to_string(),
-                    crate::handlers::error::ErrorKind::InvalidValue,
-                )
-            })?
-        }
-    };
+    let target = tally_target(ctx, message_id).await?;
 
     let message = ctx.channel_id().message(ctx.http(), target).await?;
 
