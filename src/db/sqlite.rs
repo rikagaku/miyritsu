@@ -119,8 +119,64 @@ pub async fn connect(url: &str) -> Result<SqlitePool, BotErr> {
 
     migrate_guild_columns(&pool).await?;
     migrate_reported_messages(&pool).await?;
+    migrate_reported_reporters(&pool).await?;
 
     Ok(pool)
+}
+
+/// Widen the reported-message key from message to (message, reporter) (#94).
+///
+/// Databases created before #94 keyed `reported_messages` by message only,
+/// which allowed a single reporter per message. The rows are copied under a
+/// placeholder reporter (the history predates per-reporter tracking) so the
+/// counter keeps its magnitude.
+async fn migrate_reported_reporters(pool: &SqlitePool) -> Result<(), BotErr> {
+    let columns = sqlx::query("PRAGMA table_info(reported_messages)")
+        .fetch_all(pool)
+        .await?;
+    if columns.is_empty()
+        || columns
+            .iter()
+            .any(|row| row.get::<String, _>("name") == "reporter_id")
+    {
+        // Table missing (created fresh by the schema) or already migrated.
+        return Ok(());
+    }
+
+    let rows = sqlx::query("SELECT guild_id, preset_name, message_id FROM reported_messages")
+        .fetch_all(pool)
+        .await?;
+
+    sqlx::query("DROP TABLE reported_messages")
+        .execute(pool)
+        .await?;
+    sqlx::query(
+        "CREATE TABLE reported_messages (
+            guild_id    TEXT NOT NULL,
+            preset_name TEXT NOT NULL,
+            message_id  TEXT NOT NULL,
+            reporter_id TEXT NOT NULL DEFAULT '0',
+            PRIMARY KEY (guild_id, preset_name, message_id, reporter_id),
+            FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
+        )",
+    )
+    .execute(pool)
+    .await?;
+
+    for row in &rows {
+        ensure_guild(pool, &row.get::<String, _>("guild_id")).await?;
+        sqlx::query(
+            "INSERT OR IGNORE INTO reported_messages (guild_id, preset_name, message_id, reporter_id)
+             VALUES (?1, ?2, ?3, '0')",
+        )
+        .bind(row.get::<String, _>("guild_id"))
+        .bind(row.get::<String, _>("preset_name"))
+        .bind(row.get::<String, _>("message_id"))
+        .execute(pool)
+        .await?;
+    }
+
+    Ok(())
 }
 
 /// Move reported-message tracking out of `auto_report_presets` (#87).
@@ -153,9 +209,11 @@ async fn migrate_reported_messages(pool: &SqlitePool) -> Result<(), BotErr> {
 
         for message_id in reported {
             ensure_guild(pool, &guild_id).await?;
+            // The history predates per-reporter tracking (#94): the rows
+            // land under the same placeholder reporter the migration uses.
             sqlx::query(
-                "INSERT OR IGNORE INTO reported_messages (guild_id, preset_name, message_id)
-                 VALUES (?1, ?2, ?3)",
+                "INSERT OR IGNORE INTO reported_messages (guild_id, preset_name, message_id, reporter_id)
+                 VALUES (?1, ?2, ?3, '0')",
             )
             .bind(&guild_id)
             .bind(&name)

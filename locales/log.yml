@@ -105,9 +105,21 @@ case.list.footer:
 report.embed.title:
     pt-BR: "Denúncia"
     en: "Report"
-report.embed.fallback:
-    pt-BR: "O usuário %{reported} foi denunciado por %{reporter}"
-    en: "The user %{reported} was reported by %{reporter}"
+report.embed.summary:
+    pt-BR: "O usuário %{reported} foi reportado por %{reporter}."
+    en: "The user %{reported} was reported by %{reporter}."
+report.embed.shortcut:
+    pt-BR: "Ei... Aqui está um atalho para a mensagem!"
+    en: "Hey... Here's a shortcut to the message!"
+report.embed.reported_user:
+    pt-BR: "Usuário Reportado"
+    en: "Reported User"
+report.embed.reporter:
+    pt-BR: "Usuário Delator"
+    en: "Reporter"
+report.embed.counter:
+    pt-BR: "Denúncias"
+    en: "Reports"
 report.reason_prompt:
     pt-BR: "Você está denunciando o usuário **%{reported_user}**, o que ele fez? (*máximo de %{max_len} caracteres*)
 

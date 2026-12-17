@@ -16,12 +16,17 @@ use crate::{
 pub const MAX_REASON_LEN: usize = 200;
 
 /// Everything needed to build a report embed.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportData {
-    pub reported_user: String,
-    pub reporter: String,
+    /// The reported user's display name (embed author line).
+    pub reported_user_name: String,
+    pub reported_user_id: String,
+    /// The reported user's avatar, shown as the thumbnail (#95).
+    pub reported_user_avatar: Option<String>,
+    pub reporter_id: String,
+    /// The reporter's display name, for the footer (#95).
+    pub reporter_name: Option<String>,
     pub message_link: String,
-    pub content: String,
     pub reason: Option<String>,
     pub attachment_url: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
@@ -43,33 +48,43 @@ impl ReportData {
     }
 }
 
-/// Build the embed posted in the preset's log channel.
-pub fn report_embed(data: &ReportData) -> CreateEmbed {
-    let description = if data.content.is_empty() {
-        t!(
-            "report.embed.fallback",
-            reported = data.reported_user,
-            reporter = data.reporter
-        )
-        .to_string()
-    } else {
-        data.content.clone()
-    };
+/// The red sidebar color of a report embed (#95).
+const REPORT_COLOR: u32 = 0xed4245;
+
+/// Build the report embed in the v1 layout (#95).
+///
+/// Author + thumbnail carry the reported user; the description names both
+/// parties and links to the message; the fields carry mentions with ids,
+/// the reason and the report counter; the footer names the reporter.
+pub fn report_embed(data: &ReportData, counter: u64) -> CreateEmbed {
+    let summary = t!(
+        "report.embed.summary",
+        reported = format!("<@{}>", data.reported_user_id),
+        reporter = format!("<@{}>", data.reporter_id)
+    )
+    .to_string();
+    let shortcut = t!("report.embed.shortcut").to_string();
+    let description = format!("{summary}\n[{shortcut}]({})", data.message_link);
 
     let mut embed = CreateEmbed::new()
         .title(t!("report.embed.title").to_string())
         .description(description)
+        .color(REPORT_COLOR)
         .field(
-            t!("log.field.reported_by").to_string(),
-            data.reporter.clone(),
+            t!("report.embed.reported_user").to_string(),
+            format!("<@{}> ({})", data.reported_user_id, data.reported_user_id),
             true,
         )
         .field(
-            t!("log.field.message").to_string(),
-            data.message_link.clone(),
+            t!("report.embed.reporter").to_string(),
+            format!("<@{}> ({})", data.reporter_id, data.reporter_id),
             true,
         )
-        .timestamp(data.created_at);
+        .field(
+            t!("report.embed.counter").to_string(),
+            counter.to_string(),
+            true,
+        );
 
     if let Some(reason) = &data.reason {
         embed = embed.field(t!("log.field.reason").to_string(), reason.clone(), false);
@@ -78,6 +93,19 @@ pub fn report_embed(data: &ReportData) -> CreateEmbed {
     if let Some(url) = &data.attachment_url {
         embed = embed.image(url.clone());
     }
+
+    if let Some(avatar) = &data.reported_user_avatar {
+        embed = embed.thumbnail(avatar.clone());
+    }
+
+    // Discord renders the timestamp beside the footer in the viewer's locale.
+    let footer = format!(
+        "@{}",
+        data.reporter_name.as_deref().unwrap_or(&data.reporter_id)
+    );
+    embed = embed
+        .footer(serenity::CreateEmbedFooter::new(footer))
+        .timestamp(data.created_at);
 
     embed
 }
@@ -90,28 +118,6 @@ pub fn reason_prompt(reported_user: &str) -> String {
         max_len = MAX_REASON_LEN
     )
     .to_string()
-}
-
-/// Post the report to the preset's log channel.
-pub async fn post_report(
-    http: &serenity::Http,
-    preset: &AutoReportPreset,
-    data: &ReportData,
-) -> Result<(), BotErr> {
-    let log_channel = ChannelId::new(preset.log_chat_id.parse().map_err(|_| {
-        BotErr::new(
-            "invalid log channel id in preset",
-            ErrorKind::CorruptedFile,
-            crate::handlers::error::ErrorOrigin::Internal,
-        )
-    })?);
-
-    let embed = report_embed(data);
-    log_channel
-        .send_message(http, CreateMessage::new().embed(embed))
-        .await?;
-
-    Ok(())
 }
 
 /// Ask the reporter for a reason via DM.
@@ -230,28 +236,102 @@ pub async fn send_feedback(http: &serenity::Http, reporter: UserId) {
 }
 
 /// Handle a matched reaction: ask for a reason and post the report.
+///
+/// The report embed is posted once per message and edited in place for
+/// every further reporter, incrementing the counter (#94).
 pub async fn handle_report(
     http: &serenity::Http,
+    data: &BotData,
     preset: &AutoReportPreset,
     reporter: UserId,
     message_id: MessageId,
     channel_id: ChannelId,
 ) -> Result<(), BotErr> {
     let message = channel_id.message(http, message_id).await?;
-    let reported_user = message.author.name.clone();
-    let reason = ask_reason(http, reporter, &reported_user).await;
+    let reported_user_name = message.author.name.clone();
+    let reported_user_id = message.author.id.get().to_string();
+    let reported_user_avatar = message.author.avatar_url();
+    let reason = ask_reason(http, reporter, &reported_user_name).await;
+    // One REST call buys the footer the reporter's name (#95).
+    let reporter_name = match reporter.to_user(http).await {
+        Ok(user) => Some(user.name),
+        Err(_) => None,
+    };
 
-    let data = ReportData {
-        reported_user,
-        reporter: format!("<@{}>", reporter.get()),
+    let report_data = ReportData {
+        reported_user_name,
+        reported_user_id,
+        reported_user_avatar,
+        reporter_id: reporter.get().to_string(),
+        reporter_name,
         message_link: message.link(),
-        content: message.content.clone(),
         reason,
         attachment_url: message.attachments.first().map(|a| a.url.clone()),
         created_at: chrono::Utc::now(),
     };
 
-    post_report(http, preset, &data).await?;
+    let message_key = message_id.get().to_string();
+    let count = data
+        .repositories
+        .presets
+        .reporter_count(&preset.guild_id, &preset.name, &message_key)
+        .await?;
+    let embed = report_embed(&report_data, count);
+
+    let log_channel = ChannelId::new(preset.log_chat_id.parse().map_err(|_| {
+        BotErr::new(
+            "invalid log channel id in preset",
+            ErrorKind::CorruptedFile,
+            crate::handlers::error::ErrorOrigin::Internal,
+        )
+    })?);
+
+    match data
+        .repositories
+        .presets
+        .report_log(&preset.guild_id, &preset.name, &message_key)
+        .await?
+    {
+        Some((stored_channel, stored_message)) => {
+            // Edit the existing embed in place (#94): the counter grows
+            // without duplicating the message.
+            let channel = ChannelId::new(stored_channel.parse().map_err(|_| {
+                BotErr::new(
+                    "invalid log channel id in preset",
+                    ErrorKind::CorruptedFile,
+                    crate::handlers::error::ErrorOrigin::Internal,
+                )
+            })?);
+            let stored_id = stored_message
+                .parse::<u64>()
+                .map(MessageId::new)
+                .map_err(|_| {
+                    BotErr::new(
+                        "invalid log message id in preset",
+                        ErrorKind::CorruptedFile,
+                        crate::handlers::error::ErrorOrigin::Internal,
+                    )
+                })?;
+            channel
+                .edit_message(http, stored_id, serenity::EditMessage::new().embed(embed))
+                .await?;
+        }
+        None => {
+            let sent = log_channel
+                .send_message(http, CreateMessage::new().embed(embed))
+                .await?;
+            data.repositories
+                .presets
+                .set_report_log(
+                    &preset.guild_id,
+                    &preset.name,
+                    &message_key,
+                    &preset.log_chat_id.clone(),
+                    &sent.id.get().to_string(),
+                )
+                .await?;
+        }
+    }
 
     // Let the reporter know the report reached the staff (#80).
     send_feedback(http, reporter).await;
@@ -287,7 +367,16 @@ pub async fn handle_reaction(
         }
     }
 
-    if let Err(err) = handle_report(http.as_ref(), preset, reporter, message_id, channel_id).await {
+    if let Err(err) = handle_report(
+        http.as_ref(),
+        data,
+        preset,
+        reporter,
+        message_id,
+        channel_id,
+    )
+    .await
+    {
         crate::handlers::log::report(Some(http.as_ref()), None, &err).await;
         return Err(err);
     }
@@ -321,10 +410,12 @@ mod tests {
 
     fn data(reason: Option<&str>) -> ReportData {
         ReportData {
-            reported_user: "spammer".into(),
-            reporter: "<@7>".into(),
-            message_link: "https://discord.com/x".into(),
-            content: "bad words".into(),
+            reported_user_name: "spammer".into(),
+            reported_user_id: "777".into(),
+            reported_user_avatar: None,
+            reporter_id: "7".into(),
+            reporter_name: Some("deleter".into()),
+            message_link: "https://discord.com/channels/1/2/3".into(),
             reason: reason.map(str::to_string),
             attachment_url: None,
             created_at: chrono::Utc::now(),
@@ -333,18 +424,33 @@ mod tests {
 
     #[test]
     fn report_embed_carries_the_report_fields() {
-        let json = serde_json::to_value(report_embed(&data(None))).unwrap();
+        // #95: the v1 layout - summary description with the clickable
+        // shortcut, mention+id fields, counter, footer, red sidebar.
+        let json = serde_json::to_value(report_embed(&data(None), 1)).unwrap();
         assert_eq!(json["title"], "Report");
-        assert_eq!(json["description"], "bad words");
+        assert_eq!(json["color"], 0xed4245);
+        assert!(json["description"].as_str().unwrap().contains("<@777>"));
+        assert!(json["description"]
+            .as_str()
+            .unwrap()
+            .contains("https://discord.com/channels/1/2/3"));
+
         let fields = json["fields"].as_array().unwrap();
-        assert!(fields.iter().any(|f| f["name"] == "Reported by"));
-        assert!(fields.iter().any(|f| f["name"] == "Message"));
+        assert!(fields
+            .iter()
+            .any(|f| f["name"] == "Reported User" && f["value"] == "<@777> (777)"));
+        assert!(fields
+            .iter()
+            .any(|f| f["name"] == "Reporter" && f["value"] == "<@7> (7)"));
+        assert!(fields
+            .iter()
+            .any(|f| f["name"] == "Reports" && f["value"] == "1"));
         assert!(!fields.iter().any(|f| f["name"] == "Reason"));
     }
 
     #[test]
     fn report_embed_includes_the_reason_when_given() {
-        let json = serde_json::to_value(report_embed(&data(Some("rude")))).unwrap();
+        let json = serde_json::to_value(report_embed(&data(Some("rude")), 1)).unwrap();
         let fields = json["fields"].as_array().unwrap();
         assert!(fields
             .iter()
@@ -352,13 +458,28 @@ mod tests {
     }
 
     #[test]
-    fn report_embed_falls_back_when_content_is_empty() {
-        let mut empty = data(None);
-        empty.content = String::new();
-        let json = serde_json::to_value(report_embed(&empty)).unwrap();
-        let description = json["description"].as_str().unwrap();
-        assert!(description.contains("spammer"));
-        assert!(description.contains("<@7>"));
+    fn report_embed_counts_the_reports() {
+        // #94: the counter grows with each distinct reporter.
+        let json = serde_json::to_value(report_embed(&data(None), 3)).unwrap();
+        let fields = json["fields"].as_array().unwrap();
+        assert!(fields
+            .iter()
+            .any(|f| f["name"] == "Reports" && f["value"] == "3"));
+    }
+
+    #[test]
+    fn report_embed_names_the_reporter_in_the_footer() {
+        let json = serde_json::to_value(report_embed(&data(None), 1)).unwrap();
+        assert!(json["footer"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("@deleter"));
+
+        // Without a fetched name, the id stands in.
+        let mut unnamed = data(None);
+        unnamed.reporter_name = None;
+        let json = serde_json::to_value(report_embed(&unnamed, 1)).unwrap();
+        assert!(json["footer"]["text"].as_str().unwrap().contains("@7"));
     }
 
     #[test]

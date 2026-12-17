@@ -84,8 +84,8 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
         "reaction matched an autoreport preset"
     );
 
-    // The mark is the atomic claim (#87): the first writer reports, later
-    // ones are no-ops. No pre-check to race with.
+    // The mark is the per-reporter claim (#94): the same person claiming
+    // again is a no-op, different people claim freely.
     let Some(claimed) = claim_report(ctx, data, &matched, &event).await else {
         return;
     };
@@ -93,8 +93,8 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
         return;
     }
 
-    // A failed report must not pin the message as reported forever: free
-    // it so it can be reported again (#87).
+    // A failed report must not pin this reporter's claim forever: free it
+    // so they can report again (#94).
     if let Err(err) = crate::handlers::report::handle_reaction(
         ctx.http.clone(),
         data,
@@ -107,6 +107,26 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
     {
         free_claim(ctx, data, &matched, &event).await;
         report(ctx, data, err).await;
+        return;
+    }
+
+    // Report accepted: lift the reporter's own reaction so they cannot
+    // click again, while the bot's reaction stays as the button (#94).
+    lift_reporter_reaction(ctx, &event).await;
+}
+
+/// Rebuild the reaction that matched, for the reporter-removal step (#94).
+fn matched_reaction(event: &ReactionEvent) -> Option<serenity::ReactionType> {
+    use serenity::ReactionType;
+
+    match (&event.emoji_id, &event.emoji_name) {
+        (Some(id), name) => Some(ReactionType::Custom {
+            animated: false,
+            id: id.parse().ok()?,
+            name: name.clone(),
+        }),
+        (None, Some(name)) => Some(ReactionType::Unicode(name.clone())),
+        (None, None) => None,
     }
 }
 
@@ -126,6 +146,7 @@ async fn claim_report(
             &matched.guild_id,
             &matched.name,
             &event.message_id.get().to_string(),
+            &event.user_id.get().to_string(),
         )
         .await
     {
@@ -137,7 +158,7 @@ async fn claim_report(
     }
 }
 
-/// Free the claim so the message can be reported again, reporting
+/// Free THIS reporter's claim after a failed delivery (#94), reporting
 /// storage failures.
 async fn free_claim(
     ctx: &serenity::Context,
@@ -148,14 +169,31 @@ async fn free_claim(
     if let Err(unmark_err) = data
         .repositories
         .presets
-        .unmark_reported(
+        .unmark_own_report(
             &matched.guild_id,
             &matched.name,
             &event.message_id.get().to_string(),
+            &event.user_id.get().to_string(),
         )
         .await
     {
         report(ctx, data, unmark_err).await;
+    }
+}
+
+/// Lift the reporter's own reaction so they cannot click again, while the
+/// bot's reaction stays as the button (#94).
+async fn lift_reporter_reaction(ctx: &serenity::Context, event: &ReactionEvent) {
+    let Some(reaction) = matched_reaction(event) else {
+        return;
+    };
+
+    if let Err(err) = event
+        .channel_id
+        .delete_reaction(ctx.http.clone(), event.message_id, Some(event.user_id), reaction)
+        .await
+    {
+        tracing::warn!(%err, "failed to remove the reporter's reaction");
     }
 }
 
@@ -385,6 +423,31 @@ mod tests {
 
         // No preset at all resolves to nothing.
         assert!(resolve_matched_preset(&[], &reaction(100, "⭐", false)).is_none());
+    }
+
+    #[test]
+    fn matched_reaction_rebuilds_the_clicked_emoji() {
+        // #94: the removal step needs the reaction back as a value.
+        let mut unicode = reaction(100, "⭐", false);
+        assert_eq!(
+            matched_reaction(&unicode),
+            Some(serenity::ReactionType::Unicode("⭐".into()))
+        );
+
+        let mut custom = reaction(100, "name", false);
+        custom.emoji_id = Some("999".into());
+        assert_eq!(
+            matched_reaction(&custom),
+            Some(serenity::ReactionType::Custom {
+                animated: false,
+                id: serenity::all::EmojiId::new(999),
+                name: Some("name".into()),
+            })
+        );
+
+        // Unusable emoji data: nothing to remove.
+        unicode.emoji_name = None;
+        assert_eq!(matched_reaction(&unicode), None);
     }
 
     #[test]

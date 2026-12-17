@@ -100,8 +100,9 @@ Git flow. Concrete names as used on the remote.
 
 - **`RULE-CASE-NUMBER`** — case numbers are sequential per guild, assigned atomically by the
   repository.
-- **`RULE-REPORT-CLAIM`** — one message is reported once per preset: the first mark claims it,
-  later marks are no-ops, and a failed delivery unmarks it.
+- **`RULE-REPORT-CLAIM`** — one message can be reported once **per person**: the first mark by a
+  reporter claims it and their reaction is lifted; every further reporter increments the counter
+  on the log embed (edited in place). (#94)
 - **`RULE-KIND-SCOPE`** — a scoped preset handler only ever sees, creates, edits or removes its
   own kind.
 - **`RULE-DEVELOPER`** — the `DEVELOPER_ID` user bypasses every authorization check; a missing or

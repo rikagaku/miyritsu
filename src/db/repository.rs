@@ -83,27 +83,58 @@ pub trait PresetRepository: Send + Sync {
     async fn create(&self, preset: AutoReportPreset) -> Result<AutoReportPreset, BotErr>;
     async fn list(&self, guild_id: &str) -> Result<Vec<AutoReportPreset>, BotErr>;
     async fn delete(&self, guild_id: &str, name: &str) -> Result<(), BotErr>;
-    /// Atomically claim `message_id` as reported by a preset (#87).
+    /// Atomically claim a report by `reporter_id` (#94).
     ///
-    /// Returns `true` when this call claimed it (first writer wins) and
-    /// `false` when it was already reported — the caller must not report
-    /// again.
+    /// Returns `true` when this call claimed the report (the reporter had
+    /// not reported this message through the preset yet) and `false` when
+    /// they already had — the caller must not report again.
     async fn mark_reported(
         &self,
         guild_id: &str,
         name: &str,
         message_id: &str,
+        reporter_id: &str,
     ) -> Result<bool, BotErr>;
-    /// Free a message so it can be reported again.
+    /// Free a message so it can be reported again by anyone (#94 revert).
     ///
-    /// Returns `true` when the message was in the list, `false` when it was
-    /// not, so callers can tell "reverted" from "was not reported".
+    /// Returns `true` when at least one claim was removed.
     async fn unmark_reported(
         &self,
         guild_id: &str,
         name: &str,
         message_id: &str,
     ) -> Result<bool, BotErr>;
+    /// Free one reporter's claim after a failed delivery (#94).
+    async fn unmark_own_report(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+        reporter_id: &str,
+    ) -> Result<bool, BotErr>;
+    /// How many distinct reporters a message has (#94 counter).
+    async fn reporter_count(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+    ) -> Result<u64, BotErr>;
+    /// The log embed reference of a reported message, when posted (#94).
+    async fn report_log(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+    ) -> Result<Option<(String, String)>, BotErr>;
+    /// Remember the log embed of a reported message for edit-in-place (#94).
+    async fn set_report_log(
+        &self,
+        guild_id: &str,
+        name: &str,
+        message_id: &str,
+        log_channel_id: &str,
+        log_message_id: &str,
+    ) -> Result<(), BotErr>;
     /// Move every reported message of `old_name` to `new_name`.
     ///
     /// Used when a preset is renamed so its history survives the edit.
@@ -115,7 +146,7 @@ pub trait PresetRepository: Send + Sync {
     ) -> Result<(), BotErr>;
     /// Drop every reported message of a preset (when it is removed).
     async fn clear_reports(&self, guild_id: &str, name: &str) -> Result<(), BotErr>;
-    /// How many messages each preset has reported, by preset name.
+    /// How many reports each preset has, by preset name.
     async fn report_counts(&self, guild_id: &str) -> Result<Vec<(String, u64)>, BotErr>;
 }
 
