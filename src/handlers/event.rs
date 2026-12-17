@@ -86,23 +86,9 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
 
     // The mark is the atomic claim (#87): the first writer reports, later
     // ones are no-ops. No pre-check to race with.
-    let claimed = match data
-        .repositories
-        .presets
-        .mark_reported(
-            &matched.guild_id,
-            &matched.name,
-            &event.message_id.get().to_string(),
-        )
-        .await
-    {
-        Ok(claimed) => claimed,
-        Err(err) => {
-            report(ctx, data, err).await;
-            return;
-        }
+    let Some(claimed) = claim_report(ctx, data, &matched, &event).await else {
+        return;
     };
-
     if !claimed {
         return;
     }
@@ -119,19 +105,57 @@ pub async fn on_reaction_add(ctx: &serenity::Context, data: &BotData, event: Rea
     )
     .await
     {
-        if let Err(unmark_err) = data
-            .repositories
-            .presets
-            .unmark_reported(
-                &matched.guild_id,
-                &matched.name,
-                &event.message_id.get().to_string(),
-            )
-            .await
-        {
-            report(ctx, data, unmark_err).await;
-        }
+        free_claim(ctx, data, &matched, &event).await;
         report(ctx, data, err).await;
+    }
+}
+
+/// Claim the message for the report, reporting storage failures.
+///
+/// `None` means the claim could not be read: the caller stops.
+async fn claim_report(
+    ctx: &serenity::Context,
+    data: &BotData,
+    matched: &AutoReportPreset,
+    event: &ReactionEvent,
+) -> Option<bool> {
+    match data
+        .repositories
+        .presets
+        .mark_reported(
+            &matched.guild_id,
+            &matched.name,
+            &event.message_id.get().to_string(),
+        )
+        .await
+    {
+        Ok(claimed) => Some(claimed),
+        Err(err) => {
+            report(ctx, data, err).await;
+            None
+        }
+    }
+}
+
+/// Free the claim so the message can be reported again, reporting
+/// storage failures.
+async fn free_claim(
+    ctx: &serenity::Context,
+    data: &BotData,
+    matched: &AutoReportPreset,
+    event: &ReactionEvent,
+) {
+    if let Err(unmark_err) = data
+        .repositories
+        .presets
+        .unmark_reported(
+            &matched.guild_id,
+            &matched.name,
+            &event.message_id.get().to_string(),
+        )
+        .await
+    {
+        report(ctx, data, unmark_err).await;
     }
 }
 

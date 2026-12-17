@@ -1,5 +1,8 @@
 #![allow(dead_code)] // extra operations land with the remaining command ports
 
+#[cfg(test)]
+mod tests;
+
 use chrono::{DateTime, Utc};
 use serenity::all::{GuildId, UserId};
 

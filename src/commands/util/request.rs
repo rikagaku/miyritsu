@@ -172,22 +172,7 @@ pub async fn suggest(
         )
         .await?;
 
-    // Seed the vote pair on the starter message so the community can vote
-    // straight away. Failure to seed is logged: the votes can still be cast.
-    if let Some(starter_id) = thread.last_message_id {
-        for emoji in [
-            serenity::all::ReactionType::Unicode(crate::handlers::request::VOTE_UP.to_string()),
-            serenity::all::ReactionType::Unicode(crate::handlers::request::VOTE_DOWN.to_string()),
-        ] {
-            if let Err(err) = thread
-                .id
-                .create_reaction(ctx.http(), starter_id, emoji)
-                .await
-            {
-                tracing::warn!(%err, "failed to seed a suggestion vote reaction");
-            }
-        }
-    }
+    seed_votes(ctx, &thread).await;
 
     ctx.say(t!(
         "reply.suggest.opened",
@@ -196,6 +181,81 @@ pub async fn suggest(
     ))
     .await?;
     Ok(())
+}
+
+/// Seed the 👍/👎 pair on the suggestion's starter message.
+///
+/// Failure to seed is logged: the votes can still be cast by hand.
+async fn seed_votes(ctx: Context<'_>, thread: &serenity::GuildChannel) {
+    let Some(starter_id) = thread.last_message_id else {
+        return;
+    };
+
+    for emoji in [
+        serenity::all::ReactionType::Unicode(crate::handlers::request::VOTE_UP.to_string()),
+        serenity::all::ReactionType::Unicode(crate::handlers::request::VOTE_DOWN.to_string()),
+    ] {
+        if let Err(err) = thread
+            .id
+            .create_reaction(ctx.http(), starter_id, emoji)
+            .await
+        {
+            tracing::warn!(%err, "failed to seed a suggestion vote reaction");
+        }
+    }
+}
+
+/// The numeric tail of a message id or link, when it parses.
+pub fn tail_message_id(raw: &str) -> Option<u64> {
+    raw.trim()
+        .rsplit('/')
+        .next()
+        .and_then(|value| value.parse::<u64>().ok())
+}
+
+/// Which message the tally reads.
+///
+/// With an explicit id or link, that message; otherwise the starter
+/// message of the suggestion thread the command was run in (#88).
+async fn tally_target(
+    ctx: Context<'_>,
+    requested: Option<String>,
+) -> Result<serenity::all::MessageId, BotErr> {
+    let invalid = || {
+        BotErr::user(
+            t!("reply.suggest.invalid_message").to_string(),
+            crate::handlers::error::ErrorKind::InvalidValue,
+        )
+    };
+
+    let Some(raw) = requested else {
+        let indexed = ctx
+            .data()
+            .repositories
+            .threads
+            .find(
+                &ctx.guild_id()
+                    .map(|g| g.get().to_string())
+                    .unwrap_or_default(),
+                &ctx.channel_id().get().to_string(),
+            )
+            .await?
+            .and_then(|thread| thread.starter_message_id)
+            .ok_or_else(|| {
+                BotErr::user(
+                    t!("reply.suggest.no_thread").to_string(),
+                    crate::handlers::error::ErrorKind::NotFound,
+                )
+            })?;
+
+        return tail_message_id(&indexed)
+            .map(serenity::all::MessageId::new)
+            .ok_or_else(invalid);
+    };
+
+    tail_message_id(&raw)
+        .map(serenity::all::MessageId::new)
+        .ok_or_else(invalid)
 }
 
 /// Show the vote tally of a suggestion thread.
@@ -211,47 +271,7 @@ pub async fn tally(
 ) -> Result<(), BotErr> {
     matchs::ephemeral(&ctx, ephemeral).await?;
 
-    let target = match message_id {
-        Some(raw) => raw
-            .trim()
-            .rsplit('/')
-            .next()
-            .and_then(|value| value.parse::<u64>().ok())
-            .ok_or_else(|| {
-                BotErr::user(
-                    t!("reply.suggest.invalid_message").to_string(),
-                    crate::handlers::error::ErrorKind::InvalidValue,
-                )
-            })?,
-        None => {
-            // Resolve the current thread's starter message.
-            let indexed = ctx
-                .data()
-                .repositories
-                .threads
-                .find(
-                    &ctx.guild_id()
-                        .map(|g| g.get().to_string())
-                        .unwrap_or_default(),
-                    &ctx.channel_id().get().to_string(),
-                )
-                .await?
-                .and_then(|thread| thread.starter_message_id)
-                .ok_or_else(|| {
-                    BotErr::user(
-                        t!("reply.suggest.no_thread").to_string(),
-                        crate::handlers::error::ErrorKind::NotFound,
-                    )
-                })?;
-
-            indexed.parse::<u64>().map_err(|_| {
-                BotErr::user(
-                    t!("reply.suggest.invalid_message").to_string(),
-                    crate::handlers::error::ErrorKind::InvalidValue,
-                )
-            })?
-        }
-    };
+    let target = tally_target(ctx, message_id).await?;
 
     let message = ctx.channel_id().message(ctx.http(), target).await?;
 
