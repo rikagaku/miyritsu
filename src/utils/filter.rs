@@ -137,6 +137,20 @@ mod tests {
     }
 
     #[test]
+    fn extract_emoji_reads_custom_and_short_forms() {
+        let custom = extract_emoji("<:name:123>").unwrap();
+        assert!(custom.is_custom);
+        assert_eq!(custom.name, "name");
+        assert_eq!(custom.id.as_deref(), Some("123"));
+
+        let short = extract_emoji(":name:").unwrap();
+        assert!(!short.is_custom);
+        assert_eq!(short.name, "name");
+
+        assert!(extract_emoji("no emoji here").is_err());
+    }
+
+    #[test]
     fn the_never_matching_fallback_is_valid_and_matches_nothing() {
         // The single `expect` in `static_regex` sits on this constant; its
         // validity is pinned here so it can never trip (#83).

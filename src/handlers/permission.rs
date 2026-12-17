@@ -501,6 +501,33 @@ mod tests {
     }
 
     #[test]
+    fn allowed_to_storage_serializes_the_three_policies() {
+        use super::{Allowed, CommandRoles, Keyword};
+
+        assert_eq!(
+            PermissionsHandler::allowed_to_storage(&Some(CommandRoles::default())),
+            "private"
+        );
+        let public = CommandRoles {
+            allowed: Allowed::Keyword(Keyword::Public),
+            min_viewer: Allowed::Keyword(Keyword::Private),
+        };
+        assert_eq!(
+            PermissionsHandler::allowed_to_storage(&Some(public)),
+            "public"
+        );
+        let roles = CommandRoles {
+            allowed: Allowed::Roles(vec!["111".into(), "222".into()]),
+            min_viewer: Allowed::Keyword(Keyword::Private),
+        };
+        assert_eq!(
+            PermissionsHandler::allowed_to_storage(&Some(roles)),
+            "111,222"
+        );
+        assert_eq!(PermissionsHandler::allowed_to_storage(&None), "private");
+    }
+
+    #[test]
     fn save_to_writes_atomically_and_leaves_no_temp_file() {
         let path = std::env::temp_dir().join(format!(
             "miyritsu-perms-{}-{}.json",
