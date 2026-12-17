@@ -190,7 +190,12 @@ async fn lift_reporter_reaction(ctx: &serenity::Context, event: &ReactionEvent) 
 
     if let Err(err) = event
         .channel_id
-        .delete_reaction(ctx.http.clone(), event.message_id, Some(event.user_id), reaction)
+        .delete_reaction(
+            ctx.http.clone(),
+            event.message_id,
+            Some(event.user_id),
+            reaction,
+        )
         .await
     {
         tracing::warn!(%err, "failed to remove the reporter's reaction");

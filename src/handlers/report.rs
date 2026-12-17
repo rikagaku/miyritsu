@@ -235,83 +235,63 @@ pub async fn send_feedback(http: &serenity::Http, reporter: UserId) {
     }
 }
 
-/// Handle a matched reaction: ask for a reason and post the report.
-///
-/// The report embed is posted once per message and edited in place for
-/// every further reporter, incrementing the counter (#94).
-pub async fn handle_report(
+/// Build the report data for one report (#95 layout).
+async fn build_report_data(
     http: &serenity::Http,
-    data: &BotData,
-    preset: &AutoReportPreset,
     reporter: UserId,
-    message_id: MessageId,
-    channel_id: ChannelId,
-) -> Result<(), BotErr> {
-    let message = channel_id.message(http, message_id).await?;
-    let reported_user_name = message.author.name.clone();
-    let reported_user_id = message.author.id.get().to_string();
-    let reported_user_avatar = message.author.avatar_url();
-    let reason = ask_reason(http, reporter, &reported_user_name).await;
+    message: &serenity::Message,
+    reason: Option<String>,
+) -> ReportData {
     // One REST call buys the footer the reporter's name (#95).
     let reporter_name = match reporter.to_user(http).await {
         Ok(user) => Some(user.name),
         Err(_) => None,
     };
 
-    let report_data = ReportData {
-        reported_user_name,
-        reported_user_id,
-        reported_user_avatar,
+    ReportData {
+        reported_user_name: message.author.name.clone(),
+        reported_user_id: message.author.id.get().to_string(),
+        reported_user_avatar: message.author.avatar_url(),
         reporter_id: reporter.get().to_string(),
         reporter_name,
         message_link: message.link(),
         reason,
         attachment_url: message.attachments.first().map(|a| a.url.clone()),
         created_at: chrono::Utc::now(),
-    };
+    }
+}
 
-    let message_key = message_id.get().to_string();
+/// Publish or refresh the log embed of a reported message (#94).
+///
+/// The first report posts the embed; every further reporter edits it in
+/// place, incrementing the counter.
+async fn post_or_edit_log_embed(
+    http: &serenity::Http,
+    data: &BotData,
+    preset: &AutoReportPreset,
+    message_key: &str,
+    report_data: &ReportData,
+) -> Result<(), BotErr> {
     let count = data
         .repositories
         .presets
-        .reporter_count(&preset.guild_id, &preset.name, &message_key)
+        .reporter_count(&preset.guild_id, &preset.name, message_key)
         .await?;
-    let embed = report_embed(&report_data, count);
+    let embed = report_embed(report_data, count);
 
-    let log_channel = ChannelId::new(preset.log_chat_id.parse().map_err(|_| {
-        BotErr::new(
-            "invalid log channel id in preset",
-            ErrorKind::CorruptedFile,
-            crate::handlers::error::ErrorOrigin::Internal,
-        )
-    })?);
+    let log_channel = parse_channel(&preset.log_chat_id)?;
 
     match data
         .repositories
         .presets
-        .report_log(&preset.guild_id, &preset.name, &message_key)
+        .report_log(&preset.guild_id, &preset.name, message_key)
         .await?
     {
         Some((stored_channel, stored_message)) => {
             // Edit the existing embed in place (#94): the counter grows
             // without duplicating the message.
-            let channel = ChannelId::new(stored_channel.parse().map_err(|_| {
-                BotErr::new(
-                    "invalid log channel id in preset",
-                    ErrorKind::CorruptedFile,
-                    crate::handlers::error::ErrorOrigin::Internal,
-                )
-            })?);
-            let stored_id = stored_message
-                .parse::<u64>()
-                .map(MessageId::new)
-                .map_err(|_| {
-                    BotErr::new(
-                        "invalid log message id in preset",
-                        ErrorKind::CorruptedFile,
-                        crate::handlers::error::ErrorOrigin::Internal,
-                    )
-                })?;
+            let channel = parse_channel(&stored_channel)?;
+            let stored_id = parse_message(&stored_message)?;
             channel
                 .edit_message(http, stored_id, serenity::EditMessage::new().embed(embed))
                 .await?;
@@ -325,13 +305,61 @@ pub async fn handle_report(
                 .set_report_log(
                     &preset.guild_id,
                     &preset.name,
-                    &message_key,
+                    message_key,
                     &preset.log_chat_id.clone(),
                     &sent.id.get().to_string(),
                 )
                 .await?;
         }
     }
+
+    Ok(())
+}
+
+fn parse_channel(raw: &str) -> Result<ChannelId, BotErr> {
+    raw.parse::<u64>().map(ChannelId::new).map_err(|_| {
+        BotErr::new(
+            "invalid log channel id in preset",
+            ErrorKind::CorruptedFile,
+            crate::handlers::error::ErrorOrigin::Internal,
+        )
+    })
+}
+
+fn parse_message(raw: &str) -> Result<MessageId, BotErr> {
+    raw.parse::<u64>().map(MessageId::new).map_err(|_| {
+        BotErr::new(
+            "invalid log message id in preset",
+            ErrorKind::CorruptedFile,
+            crate::handlers::error::ErrorOrigin::Internal,
+        )
+    })
+}
+
+/// Handle a matched reaction: ask for a reason and post the report.
+///
+/// The report embed is posted once per message and edited in place for
+/// every further reporter, incrementing the counter (#94).
+pub async fn handle_report(
+    http: &serenity::Http,
+    data: &BotData,
+    preset: &AutoReportPreset,
+    reporter: UserId,
+    message_id: MessageId,
+    channel_id: ChannelId,
+) -> Result<(), BotErr> {
+    let message = channel_id.message(http, message_id).await?;
+    let reason = ask_reason(http, reporter, &message.author.name).await;
+    let report_data = build_report_data(http, reporter, &message, reason).await;
+
+    post_or_edit_log_embed(
+        http,
+        data,
+        preset,
+        &message_id.get().to_string(),
+        &report_data,
+    )
+    .await?;
 
     // Let the reporter know the report reached the staff (#80).
     send_feedback(http, reporter).await;
