@@ -142,10 +142,17 @@ struct CommandState {
 /// Edits are keyed per command and survive navigation: going back to the
 /// listing and picking another command keeps the first command's edits
 /// until they are saved (or the session ends with Cancel).
-#[derive(Default, Clone)]
+#[derive(Default)]
 struct Session {
     command: Option<String>,
     edits: HashMap<String, Pending>,
+}
+
+impl Session {
+    /// The pending edits of `command`, when any.
+    fn pending_for(&self, command: &str) -> Pending {
+        self.edits.get(command).cloned().unwrap_or_default()
+    }
 }
 
 /// One line of the listing embed for a command.
@@ -335,6 +342,185 @@ async fn update_session(
         })
 }
 
+/// Everything one interaction arm needs to act on the session.
+struct Arm<'a> {
+    ctx: Context<'a>,
+    interaction: &'a serenity::ComponentInteraction,
+    guild: &'a str,
+    names: &'a [String],
+    states: &'a mut HashMap<String, CommandState>,
+    session: &'a mut Session,
+}
+
+impl Arm<'_> {
+    /// The command being edited and its (stored) state, if any.
+    fn selected(&self) -> Option<(String, CommandState)> {
+        let command = self.session.command.as_ref()?;
+        let state = self.states.get(command).cloned()?;
+        Some((command.clone(), state))
+    }
+
+    /// Show the listing of every command with its current state.
+    async fn show_listing(&self) -> Result<(), BotErr> {
+        update_session(
+            self.interaction,
+            self.ctx,
+            listing_embed(self.states, &self.session.edits),
+            vec![command_menu(self.names), save_row()],
+        )
+        .await
+    }
+
+    /// Show the editor of `command` with its policy menus.
+    async fn show_editor(&self, command: &str, state: &CommandState) -> Result<(), BotErr> {
+        update_session(
+            self.interaction,
+            self.ctx,
+            editor_embed(command, state, &self.session.pending_for(command)),
+            vec![
+                policy_menu(custom_id::READ),
+                policy_menu(custom_id::EXEC),
+                save_row(),
+            ],
+        )
+        .await
+    }
+}
+
+/// The user picked a command to edit.
+async fn command_picked(arm: &mut Arm<'_>) -> Result<(), BotErr> {
+    let command = selected_values(arm.interaction)
+        .first()
+        .cloned()
+        .unwrap_or_default();
+    arm.session.command = Some(command.clone());
+
+    let state = arm.states.get(&command).cloned().unwrap_or(CommandState {
+        read: "private".to_string(),
+        exec: "private".to_string(),
+    });
+    arm.show_editor(&command, &state).await
+}
+
+/// The user picked a policy for one dimension (`public`, `private` or the
+/// role picker).
+async fn policy_picked(arm: &mut Arm<'_>, read: bool) -> Result<(), BotErr> {
+    let Some((command, state)) = arm.selected() else {
+        return Ok(());
+    };
+
+    let values = selected_values(arm.interaction);
+    let value = values.first().map(String::as_str);
+
+    if value == Some("roles") {
+        let dimension = if read {
+            t!("reply.config.permissions.dimension_read").to_string()
+        } else {
+            t!("reply.config.permissions.dimension_exec").to_string()
+        };
+        let roles_custom_id = if read {
+            custom_id::ROLES_READ
+        } else {
+            custom_id::ROLES_EXEC
+        };
+        return update_session(
+            arm.interaction,
+            arm.ctx,
+            editor_embed(&command, &state, &arm.session.pending_for(&command)),
+            vec![
+                roles_menu(roles_custom_id, &dimension, &command),
+                save_row(),
+            ],
+        )
+        .await;
+    }
+
+    {
+        let edit = arm.session.edits.entry(command.clone()).or_default();
+        if read {
+            edit.read = value.map(str::to_string);
+        } else {
+            edit.exec = value.map(str::to_string);
+        }
+    }
+
+    arm.show_editor(&command, &state).await
+}
+
+/// The user picked roles for one dimension.
+async fn roles_picked(arm: &mut Arm<'_>, read: bool) -> Result<(), BotErr> {
+    let Some((command, state)) = arm.selected() else {
+        return Ok(());
+    };
+
+    let roles: Vec<String> = selected_values(arm.interaction);
+
+    // Discord already validated the roles; an empty pick is a no-op.
+    if !roles.is_empty() {
+        let value = roles.join(",");
+        let edit = arm.session.edits.entry(command.clone()).or_default();
+        if read {
+            edit.read = Some(value);
+        } else {
+            edit.exec = Some(value);
+        }
+    }
+
+    arm.show_editor(&command, &state).await
+}
+
+/// The user saved the pending edits of the open command.
+async fn save_edits(arm: &mut Arm<'_>) -> Result<(), BotErr> {
+    let Some(command) = arm.session.command.clone() else {
+        // Nothing picked yet: back to the listing.
+        return arm.show_listing().await;
+    };
+
+    let pending = arm.session.pending_for(&command);
+    update_permissions(
+        arm.ctx,
+        arm.guild,
+        &command,
+        pending.read.as_deref(),
+        pending.exec.as_deref(),
+    )
+    .await?;
+
+    // Refresh the local state with what was saved.
+    let fallback = CommandState {
+        read: "private".to_string(),
+        exec: "private".to_string(),
+    };
+    let state = arm
+        .states
+        .entry(command.clone())
+        .or_insert(fallback.clone());
+    if let Some(read) = &pending.read {
+        state.read = read.clone();
+    }
+    if let Some(exec) = &pending.exec {
+        state.exec = exec.clone();
+    }
+    arm.session.edits.remove(&command);
+
+    update_session(
+        arm.interaction,
+        arm.ctx,
+        editor_embed(
+            &command,
+            arm.states.get(&command).unwrap_or(&fallback),
+            &Pending::default(),
+        )
+        .description(t!("reply.config.permissions.saved", command = command).to_string()),
+        vec![
+            policy_menu(custom_id::READ),
+            policy_menu(custom_id::EXEC),
+            save_row(),
+        ],
+    )
+    .await
+}
+
 /// View and edit per-command permissions (read/exec) in a guided flow.
 #[poise::command(slash_command, guild_only)]
 pub async fn permissions(
@@ -380,7 +566,6 @@ pub async fn permissions(
             )
         })
         .collect();
-
     let mut session = Session::default();
 
     // Opening view: the listing with a command select menu.
@@ -407,190 +592,26 @@ pub async fn permissions(
             return Ok(());
         };
 
-        let current = session
-            .command
-            .as_ref()
-            .and_then(|command| states.get(command).cloned());
+        let mut arm = Arm {
+            ctx,
+            interaction: &interaction,
+            guild: &guild,
+            names: &names,
+            states: &mut states,
+            session: &mut session,
+        };
 
         match interaction.data.custom_id.as_str() {
-            custom_id::COMMAND => {
-                let command = selected_values(&interaction)
-                    .first()
-                    .cloned()
-                    .unwrap_or_default();
-                session.command = Some(command.clone());
-
-                let state = states.get(&command).cloned().unwrap_or(CommandState {
-                    read: "private".to_string(),
-                    exec: "private".to_string(),
-                });
-                let pending = session.edits.get(&command).cloned().unwrap_or_default();
-                update_session(
-                    &interaction,
-                    ctx,
-                    editor_embed(&command, &state, &pending),
-                    vec![
-                        policy_menu(custom_id::READ),
-                        policy_menu(custom_id::EXEC),
-                        save_row(),
-                    ],
-                )
-                .await?;
-            }
-            custom_id::READ | custom_id::EXEC => {
-                let (Some(command), Some(state)) = (session.command.clone(), current.as_ref())
-                else {
-                    continue;
-                };
-
-                let values = selected_values(&interaction);
-                let value = values.first().map(String::as_str);
-                if value == Some("roles") {
-                    let dimension = if interaction.data.custom_id == custom_id::READ {
-                        t!("reply.config.permissions.dimension_read").to_string()
-                    } else {
-                        t!("reply.config.permissions.dimension_exec").to_string()
-                    };
-                    let roles_custom_id = if interaction.data.custom_id == custom_id::READ {
-                        custom_id::ROLES_READ
-                    } else {
-                        custom_id::ROLES_EXEC
-                    };
-                    let pending = session.edits.get(&command).cloned().unwrap_or_default();
-
-                    update_session(
-                        &interaction,
-                        ctx,
-                        editor_embed(&command, state, &pending),
-                        vec![
-                            roles_menu(roles_custom_id, &dimension, &command),
-                            save_row(),
-                        ],
-                    )
-                    .await?;
-                    continue;
-                }
-
-                {
-                    let edit = session.edits.entry(command.clone()).or_default();
-                    if interaction.data.custom_id == custom_id::READ {
-                        edit.read = value.map(str::to_string);
-                    } else {
-                        edit.exec = value.map(str::to_string);
-                    }
-                }
-                let pending = session.edits.get(&command).cloned().unwrap_or_default();
-
-                update_session(
-                    &interaction,
-                    ctx,
-                    editor_embed(&command, state, &pending),
-                    vec![
-                        policy_menu(custom_id::READ),
-                        policy_menu(custom_id::EXEC),
-                        save_row(),
-                    ],
-                )
-                .await?;
-            }
-            custom_id::ROLES_READ | custom_id::ROLES_EXEC => {
-                let (Some(command), Some(state)) = (session.command.clone(), current.as_ref())
-                else {
-                    continue;
-                };
-
-                let roles: Vec<String> = selected_values(&interaction);
-
-                // Discord already validated the roles; an empty pick is a no-op.
-                if !roles.is_empty() {
-                    let value = roles.join(",");
-                    let edit = session.edits.entry(command.clone()).or_default();
-                    if interaction.data.custom_id == custom_id::ROLES_READ {
-                        edit.read = Some(value);
-                    } else {
-                        edit.exec = Some(value);
-                    }
-                }
-                let pending = session.edits.get(&command).cloned().unwrap_or_default();
-
-                update_session(
-                    &interaction,
-                    ctx,
-                    editor_embed(&command, state, &pending),
-                    vec![
-                        policy_menu(custom_id::READ),
-                        policy_menu(custom_id::EXEC),
-                        save_row(),
-                    ],
-                )
-                .await?;
-            }
-            custom_id::SAVE => {
-                let Some(command) = session.command.clone() else {
-                    // Nothing picked yet: back to the listing.
-                    update_session(
-                        &interaction,
-                        ctx,
-                        listing_embed(&states, &session.edits),
-                        vec![command_menu(&names), save_row()],
-                    )
-                    .await?;
-                    continue;
-                };
-
-                let pending = session.edits.get(&command).cloned().unwrap_or_default();
-                update_permissions(
-                    ctx,
-                    &guild,
-                    &command,
-                    pending.read.as_deref(),
-                    pending.exec.as_deref(),
-                )
-                .await?;
-
-                // Refresh the local state with what was saved.
-                let fallback = CommandState {
-                    read: "private".to_string(),
-                    exec: "private".to_string(),
-                };
-                let state = states.entry(command.clone()).or_insert(fallback.clone());
-                if let Some(read) = &pending.read {
-                    state.read = read.clone();
-                }
-                if let Some(exec) = &pending.exec {
-                    state.exec = exec.clone();
-                }
-                session.edits.remove(&command);
-
-                update_session(
-                    &interaction,
-                    ctx,
-                    editor_embed(
-                        &command,
-                        states.get(&command).unwrap_or(&fallback),
-                        &Pending::default(),
-                    )
-                    .description(
-                        t!("reply.config.permissions.saved", command = command).to_string(),
-                    ),
-                    vec![
-                        policy_menu(custom_id::READ),
-                        policy_menu(custom_id::EXEC),
-                        save_row(),
-                    ],
-                )
-                .await?;
-            }
+            custom_id::COMMAND => command_picked(&mut arm).await?,
+            custom_id::READ => policy_picked(&mut arm, true).await?,
+            custom_id::EXEC => policy_picked(&mut arm, false).await?,
+            custom_id::ROLES_READ => roles_picked(&mut arm, true).await?,
+            custom_id::ROLES_EXEC => roles_picked(&mut arm, false).await?,
+            custom_id::SAVE => save_edits(&mut arm).await?,
             custom_id::BACK => {
                 // Back to the listing; unsaved edits stay per command.
-                session.command = None;
-                update_session(
-                    &interaction,
-                    ctx,
-                    listing_embed(&states, &session.edits),
-                    vec![command_menu(&names), save_row()],
-                )
-                .await?;
+                arm.session.command = None;
+                arm.show_listing().await?;
             }
             custom_id::CANCEL => {
                 update_session(
