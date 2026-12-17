@@ -172,22 +172,7 @@ pub async fn suggest(
         )
         .await?;
 
-    // Seed the vote pair on the starter message so the community can vote
-    // straight away. Failure to seed is logged: the votes can still be cast.
-    if let Some(starter_id) = thread.last_message_id {
-        for emoji in [
-            serenity::all::ReactionType::Unicode(crate::handlers::request::VOTE_UP.to_string()),
-            serenity::all::ReactionType::Unicode(crate::handlers::request::VOTE_DOWN.to_string()),
-        ] {
-            if let Err(err) = thread
-                .id
-                .create_reaction(ctx.http(), starter_id, emoji)
-                .await
-            {
-                tracing::warn!(%err, "failed to seed a suggestion vote reaction");
-            }
-        }
-    }
+    seed_votes(ctx, &thread).await;
 
     ctx.say(t!(
         "reply.suggest.opened",
@@ -196,6 +181,28 @@ pub async fn suggest(
     ))
     .await?;
     Ok(())
+}
+
+/// Seed the 👍/👎 pair on the suggestion's starter message.
+///
+/// Failure to seed is logged: the votes can still be cast by hand.
+async fn seed_votes(ctx: Context<'_>, thread: &serenity::GuildChannel) {
+    let Some(starter_id) = thread.last_message_id else {
+        return;
+    };
+
+    for emoji in [
+        serenity::all::ReactionType::Unicode(crate::handlers::request::VOTE_UP.to_string()),
+        serenity::all::ReactionType::Unicode(crate::handlers::request::VOTE_DOWN.to_string()),
+    ] {
+        if let Err(err) = thread
+            .id
+            .create_reaction(ctx.http(), starter_id, emoji)
+            .await
+        {
+            tracing::warn!(%err, "failed to seed a suggestion vote reaction");
+        }
+    }
 }
 
 /// The numeric tail of a message id or link, when it parses.

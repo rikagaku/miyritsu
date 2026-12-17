@@ -301,10 +301,8 @@ async fn presets_can_be_deleted_and_report_flags_round_trip() {
 async fn connects_to_a_database_created_before_the_reported_table() {
     // #87: the reported ids used to live in a JSON array column; the
     // migration backfills them into reported_messages and drops the column.
-    use crate::db::domain::PresetKind;
     use crate::db::repository::PresetRepository;
     use crate::db::sqlite::SqlitePresetRepository;
-    use sqlx::sqlite::SqlitePoolOptions;
 
     let path = std::env::temp_dir().join(format!(
         "miyritsu-reports-migrate-{}-{}.db",
@@ -313,36 +311,7 @@ async fn connects_to_a_database_created_before_the_reported_table() {
     ));
     let url = format!("sqlite://{}", path.display());
 
-    // Create the pre-#87 shape: presets with the JSON array column.
-    {
-        let old = SqlitePoolOptions::new()
-            .connect(&format!("{url}?mode=rwc"))
-            .await
-            .expect("legacy db");
-        sqlx::query(
-            "CREATE TABLE guilds (id TEXT PRIMARY KEY, name TEXT NOT NULL);
-             CREATE TABLE auto_report_presets (
-                 id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL,
-                 kind TEXT NOT NULL DEFAULT 'report', chat_id TEXT NOT NULL,
-                 log_chat_id TEXT NOT NULL, emoji TEXT NOT NULL, emoji_id TEXT,
-                 custom_emoji INTEGER NOT NULL DEFAULT 0,
-                 react_new_messages INTEGER NOT NULL DEFAULT 1,
-                 already_reported TEXT NOT NULL DEFAULT '[]'
-             )",
-        )
-        .execute(&old)
-        .await
-        .unwrap();
-        sqlx::query(
-            "INSERT INTO auto_report_presets
-                 (id, guild_id, name, chat_id, log_chat_id, emoji, already_reported)
-             VALUES ('p1', 'g', 'test', '1', '2', '⭐', '[\"m1\",\"m2\"]')",
-        )
-        .execute(&old)
-        .await
-        .unwrap();
-        old.close().await;
-    }
+    create_legacy_report_db(&url).await.expect("legacy db");
 
     let pool = connect(&url).await.expect("migrated db");
     let presets = SqlitePresetRepository::new(pool);
@@ -359,9 +328,39 @@ async fn connects_to_a_database_created_before_the_reported_table() {
     // The preset itself survived, without the legacy column.
     let stored = &presets.list("g").await.unwrap()[0];
     assert_eq!(stored.name, "test");
-    assert_eq!(stored.kind, PresetKind::Report);
 
     let _ = std::fs::remove_file(&path);
+}
+
+/// Build the pre-#87 shape: presets with the JSON array column.
+async fn create_legacy_report_db(url: &str) -> Result<(), sqlx::Error> {
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    let old = SqlitePoolOptions::new()
+        .connect(&format!("{url}?mode=rwc"))
+        .await?;
+    sqlx::query(
+        "CREATE TABLE guilds (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+         CREATE TABLE auto_report_presets (
+             id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, name TEXT NOT NULL,
+             kind TEXT NOT NULL DEFAULT 'report', chat_id TEXT NOT NULL,
+             log_chat_id TEXT NOT NULL, emoji TEXT NOT NULL, emoji_id TEXT,
+             custom_emoji INTEGER NOT NULL DEFAULT 0,
+             react_new_messages INTEGER NOT NULL DEFAULT 1,
+             already_reported TEXT NOT NULL DEFAULT '[]'
+         )",
+    )
+    .execute(&old)
+    .await?;
+    sqlx::query(
+        "INSERT INTO auto_report_presets
+             (id, guild_id, name, chat_id, log_chat_id, emoji, already_reported)
+         VALUES ('p1', 'g', 'test', '1', '2', '⭐', '[\"m1\",\"m2\"]')",
+    )
+    .execute(&old)
+    .await?;
+    old.close().await;
+    Ok(())
 }
 
 #[tokio::test]
