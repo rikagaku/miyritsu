@@ -27,3 +27,18 @@ pub fn get_emoji_format(emoji: &str) -> EmojiFormat {
         EmojiFormat::Discord
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::get_emoji_format;
+    use crate::utils::values::enums::EmojiFormat;
+
+    #[test]
+    fn classifies_custom_unicode_and_discord_emojis() {
+        assert_eq!(get_emoji_format("<:name:123>"), EmojiFormat::Custom);
+        assert_eq!(get_emoji_format("\u{1F600}"), EmojiFormat::Unicode);
+        // ⭐ (U+2B50) sits outside the catalog's ranges: Discord fallback.
+        assert_eq!(get_emoji_format("⭐"), EmojiFormat::Discord);
+        assert_eq!(get_emoji_format("plain text"), EmojiFormat::Discord);
+    }
+}
