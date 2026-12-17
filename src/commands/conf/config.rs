@@ -387,8 +387,15 @@ impl Arm<'_> {
     }
 }
 
+/// What an arm decided about the session: keep going or end it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Outcome {
+    Continue,
+    End,
+}
+
 /// The user picked a command to edit.
-async fn command_picked(arm: &mut Arm<'_>) -> Result<(), BotErr> {
+async fn command_picked(arm: &mut Arm<'_>) -> Result<Outcome, BotErr> {
     let command = selected_values(arm.interaction)
         .first()
         .cloned()
@@ -399,14 +406,16 @@ async fn command_picked(arm: &mut Arm<'_>) -> Result<(), BotErr> {
         read: "private".to_string(),
         exec: "private".to_string(),
     });
-    arm.show_editor(&command, &state).await
+    arm.show_editor(&command, &state).await?;
+
+    Ok(Outcome::Continue)
 }
 
 /// The user picked a policy for one dimension (`public`, `private` or the
 /// role picker).
-async fn policy_picked(arm: &mut Arm<'_>, read: bool) -> Result<(), BotErr> {
+async fn policy_picked(arm: &mut Arm<'_>, read: bool) -> Result<Outcome, BotErr> {
     let Some((command, state)) = arm.selected() else {
-        return Ok(());
+        return Ok(Outcome::Continue);
     };
 
     let values = selected_values(arm.interaction);
@@ -423,7 +432,7 @@ async fn policy_picked(arm: &mut Arm<'_>, read: bool) -> Result<(), BotErr> {
         } else {
             custom_id::ROLES_EXEC
         };
-        return update_session(
+        update_session(
             arm.interaction,
             arm.ctx,
             editor_embed(&command, &state, &arm.session.pending_for(&command)),
@@ -432,7 +441,9 @@ async fn policy_picked(arm: &mut Arm<'_>, read: bool) -> Result<(), BotErr> {
                 save_row(),
             ],
         )
-        .await;
+        .await?;
+
+        return Ok(Outcome::Continue);
     }
 
     {
@@ -444,13 +455,14 @@ async fn policy_picked(arm: &mut Arm<'_>, read: bool) -> Result<(), BotErr> {
         }
     }
 
-    arm.show_editor(&command, &state).await
+    arm.show_editor(&command, &state).await?;
+    Ok(Outcome::Continue)
 }
 
 /// The user picked roles for one dimension.
-async fn roles_picked(arm: &mut Arm<'_>, read: bool) -> Result<(), BotErr> {
+async fn roles_picked(arm: &mut Arm<'_>, read: bool) -> Result<Outcome, BotErr> {
     let Some((command, state)) = arm.selected() else {
-        return Ok(());
+        return Ok(Outcome::Continue);
     };
 
     let roles: Vec<String> = selected_values(arm.interaction);
@@ -466,14 +478,15 @@ async fn roles_picked(arm: &mut Arm<'_>, read: bool) -> Result<(), BotErr> {
         }
     }
 
-    arm.show_editor(&command, &state).await
+    arm.show_editor(&command, &state).await?;
+    Ok(Outcome::Continue)
 }
 
 /// The user saved the pending edits of the open command.
-async fn save_edits(arm: &mut Arm<'_>) -> Result<(), BotErr> {
+async fn save_edits(arm: &mut Arm<'_>) -> Result<Outcome, BotErr> {
     let Some(command) = arm.session.command.clone() else {
         // Nothing picked yet: back to the listing.
-        return arm.show_listing().await;
+        return back_to_listing(arm).await;
     };
 
     let pending = arm.session.pending_for(&command);
@@ -518,7 +531,125 @@ async fn save_edits(arm: &mut Arm<'_>) -> Result<(), BotErr> {
             save_row(),
         ],
     )
-    .await
+    .await?;
+
+    Ok(Outcome::Continue)
+}
+
+/// Back to the listing; unsaved edits stay per command.
+async fn back_to_listing(arm: &mut Arm<'_>) -> Result<Outcome, BotErr> {
+    arm.session.command = None;
+    arm.show_listing().await?;
+    Ok(Outcome::Continue)
+}
+
+/// Close the session with the cancellation notice.
+async fn end_session(arm: &mut Arm<'_>) -> Result<Outcome, BotErr> {
+    update_session(
+        arm.interaction,
+        arm.ctx,
+        CreateEmbed::new().description(t!("reply.config.permissions.canceled").to_string()),
+        vec![],
+    )
+    .await?;
+
+    Ok(Outcome::End)
+}
+
+/// Route one interaction to its arm.
+async fn dispatch(arm: &mut Arm<'_>) -> Result<Outcome, BotErr> {
+    match arm.interaction.data.custom_id.as_str() {
+        custom_id::COMMAND => command_picked(arm).await,
+        custom_id::READ => policy_picked(arm, true).await,
+        custom_id::EXEC => policy_picked(arm, false).await,
+        custom_id::ROLES_READ => roles_picked(arm, true).await,
+        custom_id::ROLES_EXEC => roles_picked(arm, false).await,
+        custom_id::SAVE => save_edits(arm).await,
+        custom_id::BACK => back_to_listing(arm).await,
+        custom_id::CANCEL => end_session(arm).await,
+        _ => Ok(Outcome::Continue),
+    }
+}
+
+/// The stored state of every editable command, keyed by name.
+async fn load_states(
+    ctx: Context<'_>,
+    guild: &str,
+) -> Result<HashMap<String, CommandState>, BotErr> {
+    Ok(ctx
+        .data()
+        .repositories
+        .permissions
+        .list(guild)
+        .await?
+        .into_iter()
+        .map(|row| {
+            (
+                row.command_name,
+                CommandState {
+                    read: row.min_viewer,
+                    exec: row.allowed,
+                },
+            )
+        })
+        .collect())
+}
+
+/// Open the session: the listing with a command select menu.
+async fn open_listing(
+    ctx: Context<'_>,
+    names: &[String],
+    states: &HashMap<String, CommandState>,
+    session: &Session,
+) -> Result<serenity::Message, BotErr> {
+    let reply = ctx
+        .send(
+            poise::CreateReply::default()
+                .embed(listing_embed(states, &session.edits))
+                .components(vec![command_menu(names), save_row()]),
+        )
+        .await?;
+
+    Ok(reply.into_message().await?)
+}
+
+/// The interaction loop: await one author interaction at a time and route
+/// it, until the session ends or expires.
+async fn run_session(
+    ctx: Context<'_>,
+    guild: &str,
+    names: &[String],
+    states: &mut HashMap<String, CommandState>,
+    session: &mut Session,
+    message: &serenity::Message,
+) -> Result<(), BotErr> {
+    loop {
+        let Some(interaction) = message
+            .await_component_interaction(ctx.serenity_context())
+            .author_id(ctx.author().id)
+            .timeout(SESSION_TIMEOUT)
+            .await
+        else {
+            // The session expired: disable further input with a notice.
+            let _ = ctx
+                .say(t!("reply.config.permissions.timeout").to_string())
+                .await;
+            return Ok(());
+        };
+
+        let mut arm = Arm {
+            ctx,
+            interaction: &interaction,
+            guild,
+            names,
+            states,
+            session,
+        };
+
+        if matches!(dispatch(&mut arm).await?, Outcome::End) {
+            return Ok(());
+        }
+    }
 }
 
 /// View and edit per-command permissions (read/exec) in a guided flow.
@@ -549,84 +680,11 @@ pub async fn permissions(
         .ensure(&guild, &refs)
         .await?;
 
-    let mut states: HashMap<String, CommandState> = ctx
-        .data()
-        .repositories
-        .permissions
-        .list(&guild)
-        .await?
-        .into_iter()
-        .map(|row| {
-            (
-                row.command_name,
-                CommandState {
-                    read: row.min_viewer,
-                    exec: row.allowed,
-                },
-            )
-        })
-        .collect();
+    let mut states = load_states(ctx, &guild).await?;
     let mut session = Session::default();
+    let message = open_listing(ctx, &names, &states, &session).await?;
 
-    // Opening view: the listing with a command select menu.
-    let reply = ctx
-        .send(
-            poise::CreateReply::default()
-                .embed(listing_embed(&states, &session.edits))
-                .components(vec![command_menu(&names), save_row()]),
-        )
-        .await?;
-    let message = reply.into_message().await?;
-
-    loop {
-        let Some(interaction) = message
-            .await_component_interaction(ctx.serenity_context())
-            .author_id(ctx.author().id)
-            .timeout(SESSION_TIMEOUT)
-            .await
-        else {
-            // The session expired: disable further input with a notice.
-            let _ = ctx
-                .say(t!("reply.config.permissions.timeout").to_string())
-                .await;
-            return Ok(());
-        };
-
-        let mut arm = Arm {
-            ctx,
-            interaction: &interaction,
-            guild: &guild,
-            names: &names,
-            states: &mut states,
-            session: &mut session,
-        };
-
-        match interaction.data.custom_id.as_str() {
-            custom_id::COMMAND => command_picked(&mut arm).await?,
-            custom_id::READ => policy_picked(&mut arm, true).await?,
-            custom_id::EXEC => policy_picked(&mut arm, false).await?,
-            custom_id::ROLES_READ => roles_picked(&mut arm, true).await?,
-            custom_id::ROLES_EXEC => roles_picked(&mut arm, false).await?,
-            custom_id::SAVE => save_edits(&mut arm).await?,
-            custom_id::BACK => {
-                // Back to the listing; unsaved edits stay per command.
-                arm.session.command = None;
-                arm.show_listing().await?;
-            }
-            custom_id::CANCEL => {
-                update_session(
-                    &interaction,
-                    ctx,
-                    CreateEmbed::new()
-                        .description(t!("reply.config.permissions.canceled").to_string()),
-                    vec![],
-                )
-                .await?;
-                return Ok(());
-            }
-            _ => {}
-        }
-    }
+    run_session(ctx, &guild, &names, &mut states, &mut session, &message).await
 }
 
 /// Change bot settings.
