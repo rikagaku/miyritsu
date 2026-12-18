@@ -21,7 +21,13 @@ pub async fn action(
 
     guild_id
         .ban_with_reason(ctx.http(), user.id, 0, &reason)
-        .await?;
+        .await
+        .map_err(|err| {
+            crate::handlers::discord_errors::wrap(
+                crate::handlers::discord_errors::BotAction::Ban,
+                err,
+            )
+        })?;
 
     let case = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone())
         .add(

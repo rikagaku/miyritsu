@@ -25,7 +25,13 @@ pub async fn action(
     let mut member = guild_id.member(&http, user.id).await?;
     member
         .disable_communication_until_datetime(&http, expires_at.into())
-        .await?;
+        .await
+        .map_err(|err| {
+            crate::handlers::discord_errors::wrap(
+                crate::handlers::discord_errors::BotAction::Timeout,
+                err,
+            )
+        })?;
 
     let case = PunishmentHandler::new(guild_id, ctx.data().repositories.punishments.clone())
         .add(
