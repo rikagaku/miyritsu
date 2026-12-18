@@ -182,6 +182,7 @@ mod tests {
         for file in [
             "locales/command.yml",
             "locales/error.yml",
+            "locales/help.yml",
             "locales/log.yml",
         ] {
             for line in std::fs::read_to_string(file).unwrap().lines() {

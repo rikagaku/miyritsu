@@ -1,0 +1,739 @@
+_version: 2
+
+help.ui.title:
+    en: "Help center"
+    pt-BR: "Central de ajuda"
+help.ui.home_intro:
+    en: "Pick a category to see its commands, or type `/help command` to open a page directly. Only commands you may view on this server are listed."
+    pt-BR: "Escolha uma categoria para ver os comandos, ou use `/ajuda comando` para abrir uma página diretamente. Só aparecem os comandos que você pode ver neste servidor."
+help.ui.no_commands:
+    en: "No commands are available to you on this server."
+    pt-BR: "Nenhum comando está disponível para você neste servidor."
+help.ui.command_count:
+    en: "%{count} visible commands"
+    pt-BR: "%{count} comandos visíveis"
+help.ui.select_category:
+    en: "Pick a category"
+    pt-BR: "Escolha uma categoria"
+help.ui.select_command:
+    en: "Pick a command"
+    pt-BR: "Escolha um comando"
+help.ui.select_subcommand:
+    en: "Pick a subcommand"
+    pt-BR: "Escolha um subcomando"
+help.ui.usage:
+    en: "Usage"
+    pt-BR: "Sintaxe"
+help.ui.access:
+    en: "Your access"
+    pt-BR: "Seu acesso"
+help.ui.can_run:
+    en: "You can view and run this command."
+    pt-BR: "Você pode ver e executar este comando."
+help.ui.view_only:
+    en: "View only — you cannot run it"
+    pt-BR: "Somente visualizar — você não pode executar"
+help.ui.category:
+    en: "Category"
+    pt-BR: "Categoria"
+help.ui.parameters:
+    en: "Parameters"
+    pt-BR: "Parâmetros"
+help.ui.no_parameters:
+    en: "This command takes no parameters."
+    pt-BR: "Este comando não recebe parâmetros."
+help.ui.required:
+    en: "required"
+    pt-BR: "obrigatório"
+help.ui.optional:
+    en: "optional"
+    pt-BR: "opcional"
+help.ui.how:
+    en: "How it works"
+    pt-BR: "Como funciona"
+help.ui.examples:
+    en: "Examples"
+    pt-BR: "Exemplos"
+help.ui.notes:
+    en: "Good to know"
+    pt-BR: "Bom saber"
+help.ui.subcommands:
+    en: "Subcommands"
+    pt-BR: "Subcomandos"
+help.ui.subcommands_hint:
+    en: "Use the menu below to open a subcommand page."
+    pt-BR: "Use o menu abaixo para abrir a página de um subcomando."
+help.ui.back:
+    en: "Back"
+    pt-BR: "Voltar"
+help.ui.home:
+    en: "Home"
+    pt-BR: "Início"
+help.ui.close:
+    en: "Close"
+    pt-BR: "Fechar"
+help.ui.only_author:
+    en: "Only the member who opened this guide can navigate it. Run `/help` to open your own."
+    pt-BR: "Só quem abriu este guia pode navegar nele. Execute `/ajuda` para abrir o seu."
+help.ui.session_ended:
+    en: "Session ended. Run `/help` again to reopen it."
+    pt-BR: "Sessão encerrada. Execute `/ajuda` novamente para reabrir."
+help.ui.not_found:
+    en: "I could not find a command visible to you matching `%{query}`. Pick a category below or try the autocomplete."
+    pt-BR: "Não encontrei nenhum comando visível para você com `%{query}`. Escolha uma categoria abaixo ou use o autocomplete."
+help.ui.subcommand_placeholder:
+    en: "subcommand"
+    pt-BR: "subcomando"
+
+help.type.string:
+    en: "text"
+    pt-BR: "texto"
+help.type.integer:
+    en: "whole number"
+    pt-BR: "número inteiro"
+help.type.boolean:
+    en: "true or false"
+    pt-BR: "verdadeiro ou falso"
+help.type.user:
+    en: "user"
+    pt-BR: "usuário"
+help.type.channel:
+    en: "channel"
+    pt-BR: "canal"
+help.type.role:
+    en: "role"
+    pt-BR: "cargo"
+help.type.mentionable:
+    en: "user or role"
+    pt-BR: "usuário ou cargo"
+help.type.number:
+    en: "number"
+    pt-BR: "número"
+help.type.attachment:
+    en: "file"
+    pt-BR: "arquivo"
+help.type.unknown:
+    en: "value"
+    pt-BR: "valor"
+
+help.category.utilities.name:
+    en: "Utilities"
+    pt-BR: "Utilidades"
+help.category.utilities.description:
+    en: "Everyday tools: help, feedback, memes, tickets and suggestions."
+    pt-BR: "Ferramentas do dia a dia: ajuda, feedback, memes, tickets e sugestões."
+help.category.moderation.name:
+    en: "Moderation"
+    pt-BR: "Moderação"
+help.category.moderation.description:
+    en: "Punish, warn, clean and organize messages and channels."
+    pt-BR: "Punir, advertir, limpar e organizar mensagens e canais."
+help.category.cases.name:
+    en: "Cases"
+    pt-BR: "Casos"
+help.category.cases.description:
+    en: "Consult, undo and annotate the moderation history."
+    pt-BR: "Consulte, desfaça e anote o histórico de moderação."
+help.category.topcases.name:
+    en: "Topcases"
+    pt-BR: "Topcases"
+help.category.topcases.description:
+    en: "Group cases about one topic in a forum thread."
+    pt-BR: "Agrupe casos de um mesmo tópico em uma thread de fórum."
+help.category.automations.name:
+    en: "Automations"
+    pt-BR: "Automáticos"
+help.category.automations.description:
+    en: "Autoreport and autoemote presets that react to messages for you."
+    pt-BR: "Presets de denúncia automática e autoemoji que reagem às mensagens."
+help.category.configuration.name:
+    en: "Configuration"
+    pt-BR: "Configuração"
+help.category.configuration.description:
+    en: "Log channel, pearl channel and per-command permissions."
+    pt-BR: "Canal de log, canal de pérolas e permissões por comando."
+
+help.commands.help.detail:
+    en: "Opens this interactive guide. Browse every command visible to you by category and open a detailed page for a command or subcommand."
+    pt-BR: "Abre este guia interativo. Navegue por todos os comandos visíveis para você, separados por categoria, e abra a página detalhada de um comando ou subcomando."
+help.commands.help.how:
+    en: "The guide lists only commands whose read permission allows you to see them, and marks each command as runnable or view-only according to the exec permission. Navigation edits the same ephemeral message; only the member who ran the command can navigate it, and controls are disabled after five idle minutes."
+    pt-BR: "O guia lista só os comandos cuja permissão de leitura permite que você os veja e marca cada comando como executável ou somente visualização conforme a permissão de execução. A navegação edita a mesma mensagem efêmera; só quem executou o comando pode navegar e os controles são desativados após cinco minutos sem interação."
+help.commands.help.examples:
+    en: "`/help` — open the home view\n`/help ban` — jump to the ban page\n`/help config log-channel` — open a subcommand page"
+    pt-BR: "`/ajuda` — abre a página inicial\n`/ajuda banir` — vai direto para a página do banir\n`/ajuda config canal-de-log` — abre a página de um subcomando"
+help.commands.help.notes:
+    en: "Guild only. The search accepts canonical and localized names, ignores case and accents, and suggests visible matches while you type. The developer id sees every command regardless of server permissions."
+    pt-BR: "Somente em servidor. A busca aceita nomes canônicos e traduzidos, ignora maiúsculas e acentos e sugere resultados visíveis enquanto você digita. O id de desenvolvedor vê todos os comandos independentemente das permissões do servidor."
+
+help.commands.ping.detail:
+    en: "Checks the bot's connection to Discord and reports the gateway heartbeat latency."
+    pt-BR: "Verifica a conexão do bot com o Discord e informa a latência do heartbeat do gateway."
+help.commands.ping.how:
+    en: "Measures the time between the gateway heartbeat and Discord's acknowledgement, then replies with the value in milliseconds. It does not touch the database or any server setting."
+    pt-BR: "Mede o tempo entre o heartbeat do gateway e a confirmação do Discord, respondendo com o valor em milissegundos. Não acessa o banco nem altera configurações do servidor."
+help.commands.ping.examples:
+    en: "`/ping` — shows the current heartbeat latency"
+    pt-BR: "`/ping` — mostra a latência atual do heartbeat"
+help.commands.ping.notes:
+    en: "Works in servers and direct messages. A high value means the bot is slow to reach Discord, not that a moderation action failed."
+    pt-BR: "Funciona em servidores e mensagens diretas. Um valor alto indica lentidão do bot para falar com o Discord, não que uma ação de moderação falhou."
+
+help.commands.feedback.detail:
+    en: "Sends feedback, a bug report or a suggestion about the bot itself to its developers."
+    pt-BR: "Envia um feedback, relato de bug ou sugestão sobre o próprio bot para os desenvolvedores."
+help.commands.feedback.how:
+    en: "The message is trimmed, must have at least 3 characters and is cut at 1000 characters. It is stored in the database and forwarded as a direct message to the configured developer, together with the server it came from."
+    pt-BR: "A mensagem é aparada, precisa ter pelo menos 3 caracteres e é limitada a 1000 caracteres. Ela é guardada no banco e encaminhada como mensagem direta ao desenvolvedor configurado, junto com o servidor de origem."
+help.commands.feedback.examples:
+    en: "`/feedback message: The report counter is not updating`\n`/feedback message: Add a dark theme, ephemeral: false`"
+    pt-BR: "`/feedback mensagem: O contador de denúncias não atualiza`\n`/feedback mensagem: Adicione um tema escuro, efêmero: false`"
+help.commands.feedback.notes:
+    en: "Works in servers and direct messages. Replies are ephemeral by default; set ephemeral to false to show the confirmation in the channel. Feedback is kept indefinitely."
+    pt-BR: "Funciona em servidores e mensagens diretas. As respostas são efêmeras por padrão; use efêmero como false para mostrar a confirmação no canal. O feedback é mantido indefinidamente."
+
+help.commands.pearl.detail:
+    en: "Resurfaces a random old meme posted in the pearl channel, with a link back to the original message and its image when present."
+    pt-BR: "Traz de volta um meme antigo aleatório postado no canal de pérolas, com link para a mensagem original e a imagem quando houver."
+help.commands.pearl.how:
+    en: "Scans the latest 100 messages of the source channel, skips bots and empty messages, picks one by clock-based randomness and avoids repeating the last pearl when another candidate exists. If no source channel is given, the guild's configured pearl channel is used."
+    pt-BR: "Lê as últimas 100 mensagens do canal de origem, ignora bots e mensagens vazias, escolhe uma com aleatoriedade baseada no relógio e evita repetir a última pérola quando há outra opção. Sem canal informado, usa o canal de pérolas configurado no servidor."
+help.commands.pearl.examples:
+    en: "`/pearl` — picks from the configured pearl channel\n`/pearl channel: #memes` — picks from #memes for this call only"
+    pt-BR: "`/pérola` — escolhe do canal de pérolas configurado\n`/pérola canal: #memes` — escolhe de #memes apenas nesta chamada"
+help.commands.pearl.notes:
+    en: "Guild only. The reply is an embed and is ephemeral by default. If the channel is empty the bot explains why instead of posting an empty pearl. Configure the default channel with `/config pearl-channel`."
+    pt-BR: "Somente em servidor. A resposta é um embed e vem efêmera por padrão. Se o canal estiver vazio, o bot explica o motivo em vez de postar uma pérola vazia. Configure o canal padrão com `/config canal-de-pérolas`."
+
+help.commands.ticket.detail:
+    en: "Opens a private staff ticket as a forum post in the chosen forum channel, so the member and the staff can talk in one place."
+    pt-BR: "Abre um ticket privado com a equipe como post em um canal de fórum escolhido, para o membro e a equipe conversarem em um só lugar."
+help.commands.ticket.how:
+    en: "Validates that the channel is a forum and that the subject is a valid thread name (up to 100 characters). A member can keep only one open ticket at a time. The bot creates the forum post first and then indexes it with its real thread id and starter message."
+    pt-BR: "Confere se o canal é um fórum e se o assunto é um nome de thread válido (até 100 caracteres). Cada membro pode manter só um ticket aberto por vez. O bot cria primeiro o post no fórum e depois o indexa com o id real da thread e a mensagem inicial."
+help.commands.ticket.examples:
+    en: "`/ticket forum: #tickets subject: Problem with my role`"
+    pt-BR: "`/ticket fórum: #tickets assunto: Problema com meu cargo`"
+help.commands.ticket.notes:
+    en: "Guild only. The forum channel must really be a forum; a normal text channel is refused. If Discord rejects the post, nothing is indexed."
+    pt-BR: "Somente em servidor. O canal precisa ser realmente um fórum; um canal de texto comum é recusado. Se o Discord rejeitar o post, nada é indexado."
+
+help.commands.suggest.detail:
+    en: "Posts a community suggestion as a forum thread, with a body explaining the idea and automatic vote reactions on the starter message."
+    pt-BR: "Publica uma sugestão da comunidade como thread de fórum, com um texto explicando a ideia e reações de votação automáticas na mensagem inicial."
+help.commands.suggest.how:
+    en: "Validates the forum channel and subject, creates the post with author, subject and body, indexes the thread and seeds a thumbs-up and a thumbs-down reaction. A failure to seed reactions is logged; members can still vote by hand."
+    pt-BR: "Valida o canal de fórum e o assunto, cria o post com autor, assunto e texto, indexa a thread e adiciona as reações de positivo e negativo. Uma falha ao adicionar as reações é registrada no log; os membros ainda podem votar manualmente."
+help.commands.suggest.examples:
+    en: "`/suggest forum: #suggestions subject: Movie night body: Let us watch a film together on Friday.`"
+    pt-BR: "`/suggest fórum: #sugestões assunto: Noite de filme texto: Vamos assistir a um filme juntos na sexta.`"
+help.commands.suggest.notes:
+    en: "Guild only. Open the thread page with `/suggest tally` to count the votes; the tally is positive when thumbs-up outnumber thumbs-down."
+    pt-BR: "Somente em servidor. Use `/sugerir contagem` dentro da thread para contar os votos; o resultado é positivo quando há mais positivos que negativos."
+
+help.commands.suggest.tally.detail:
+    en: "Shows the vote tally of a suggestion thread: thumbs-up, thumbs-down, net score and whether the community mostly approved."
+    pt-BR: "Mostra a contagem de votos de uma thread de sugestão: positivos, negativos, saldo e se a comunidade aprovou majoritariamente."
+help.commands.suggest.tally.how:
+    en: "Without an argument, it reads the starter message of the suggestion thread the command is run in. With a message id or link, it reads that message directly. Only the thumbs-up and thumbs-down reactions are counted."
+    pt-BR: "Sem argumento, lê a mensagem inicial da thread de sugestão em que o comando foi executado. Com id ou link de mensagem, lê aquela mensagem diretamente. Só as reações de positivo e negativo são contadas."
+help.commands.suggest.tally.examples:
+    en: "`/suggest tally` — inside the suggestion thread\n`/suggest tally message: 123456789012345678` — for a specific starter message"
+    pt-BR: "`/sugerir contagem` — dentro da thread da sugestão\n`/sugerir contagem mensagem: 123456789012345678` — para uma mensagem inicial específica"
+help.commands.suggest.tally.notes:
+    en: "Guild only. Approved means the net score is greater than zero; a tie is not approval. Without an argument outside a suggestion thread, the bot reports that no thread was found."
+    pt-BR: "Somente em servidor. Aprovada significa saldo maior que zero; empate não aprova. Sem argumento fora de uma thread de sugestão, o bot informa que não encontrou a thread."
+
+help.commands.kick.detail:
+    en: "Removes a member from the server and records a kick case with the reason."
+    pt-BR: "Remove um membro do servidor e registra um caso de expulsão com o motivo."
+help.commands.kick.how:
+    en: "The bot first checks that the target is not you, not the bot and not above your highest role. It calls Discord to remove the member, and only after success records the case with the next number, credits you as moderator, publishes the case to the log channel and replies with the case number."
+    pt-BR: "O bot confere primeiro que o alvo não é você, não é o bot e não está acima do seu cargo mais alto. Ele chama o Discord para remover o membro e só depois do sucesso registra o caso com o próximo número, credita você como moderador, publica o caso no canal de log e responde com o número do caso."
+help.commands.kick.examples:
+    en: "`/kick user: @someone reason: Repeated spam in #general`"
+    pt-BR: "`/remover usuário: @alguém motivo: Spam repetido no #geral`"
+help.commands.kick.notes:
+    en: "Guild only. Besides the bot permission configured for the command, Discord requires the Kick Members permission and a role above the target. A kicked member can rejoin with an invite; the case remains in the history."
+    pt-BR: "Somente em servidor. Além da permissão configurada no bot, o Discord exige a permissão de expulsar membros e um cargo acima do alvo. Um membro expulso pode voltar com convite; o caso continua no histórico."
+
+help.commands.ban.detail:
+    en: "Bans a member from the server for a given duration and reason, and records a ban case."
+    pt-BR: "Bane um membro do servidor por um tempo e motivo informados e registra um caso de banimento."
+help.commands.ban.how:
+    en: "Target checks run before anything: you cannot ban yourself, the bot or someone above your role. The limit accepts units such as s, min, h, d, w, m (month) and y, and combinations like 1d2h. The bot bans on Discord first, then records the case with the expiration, credits you, logs the event and replies with the case number."
+    pt-BR: "As verificações de alvo rodam antes de tudo: você não pode banir a si mesmo, o bot ou alguém acima do seu cargo. O limite aceita unidades como s, min, h, d, w, m (mês) e y, e combinações como 1d2h. O bot bane primeiro no Discord e depois registra o caso com a expiração, credita você, registra no log e responde com o número do caso."
+help.commands.ban.examples:
+    en: "`/ban user: @someone reason: Raiding the server limit: 7d`"
+    pt-BR: "`/banir usuário: @alguém motivo: Invadindo o servidor limite: 7d`"
+help.commands.ban.notes:
+    en: "Guild only. Discord requires Ban Members and a role above the target; the bot permission is checked too. Unlike mute and prevent, the ban limit is not capped at 28 days. Review or reverse it with `/punishment undo`."
+    pt-BR: "Somente em servidor. O Discord exige a permissão de banir membros e um cargo acima do alvo; a permissão do bot também é verificada. Diferente de mute e prevent, o limite de banimento não tem teto de 28 dias. Revise ou desfaça com `/punishment desfazer`."
+
+help.commands.mute.detail:
+    en: "Times a member out so they cannot send messages or speak, and records a mute case with the reason."
+    pt-BR: "Aplica um castigo temporário de silêncio para o membro não enviar mensagens nem falar e registra um caso de mute com o motivo."
+help.commands.mute.how:
+    en: "Validates the target, parses the limit and computes the expiration. Discord caps timeouts at 28 days, so a longer limit is refused before changing the member or recording anything. The timeout is applied first, then the case is recorded, logged and acknowledged with its number."
+    pt-BR: "Valida o alvo, interpreta o limite e calcula a expiração. O Discord limita castigos temporários a 28 dias, então um limite maior é recusado antes de alterar o membro ou registrar algo. O castigo é aplicado primeiro e depois o caso é registrado, publicado no log e confirmado com o número."
+help.commands.mute.examples:
+    en: "`/mute user: @someone reason: Flooding the chat limit: 1h`\n`/mute user: @someone reason: Cooling down limit: 7d`"
+    pt-BR: "`/mute usuário: @alguém motivo: Inundando o chat limite: 1h`\n`/mute usuário: @alguém motivo: Esfriando a cabeça limite: 7d`"
+help.commands.mute.notes:
+    en: "Guild only. Discord requires Moderate Members and a role above the target. The limit cannot exceed 28 days, and 1m means one month, not one minute; use 1min for minutes. Undo with `/punishment undo`."
+    pt-BR: "Somente em servidor. O Discord exige moderar membros e um cargo acima do alvo. O limite não pode passar de 28 dias, e 1m significa um mês, não um minuto; use 1min para minutos. Desfaça com `/punishment desfazer`."
+
+help.commands.prevent.detail:
+    en: "Applies a temporary preventive timeout to stop a behavior before it escalates, and records the preventive case."
+    pt-BR: "Aplica um castigo preventivo temporário para conter um comportamento antes que piore e registra o caso preventivo."
+help.commands.prevent.how:
+    en: "Works like mute: checks the target, limits the duration to Discord's 28-day timeout cap, applies the timeout, then records a mute-type case with the reason or a default reason when none is given. It has a two-second per-user cooldown and still publishes the case to the log channel."
+    pt-BR: "Funciona como o mute: verifica o alvo, limita a duração ao teto de 28 dias do Discord, aplica o castigo e registra um caso do tipo mute com o motivo ou um motivo padrão quando não informado. Tem cooldown de dois segundos por usuário e publica o caso no canal de log."
+help.commands.prevent.examples:
+    en: "`/prevent user: @someone limit: 30min reason: Calm down and read the rules`\n`/prevent user: @someone limit: 2h`"
+    pt-BR: "`/prevenir usuário: @alguém limite: 30min motivo: Se acalme e leia as regras`\n`/prevenir usuário: @alguém limite: 2h`"
+help.commands.prevent.notes:
+    en: "Guild only. Same 28-day cap and target hierarchy as mute, plus Discord's Moderate Members permission. The reason is optional here; when omitted, the bot stores a default preventive reason. A second use within two seconds is rejected by the cooldown."
+    pt-BR: "Somente em servidor. Mesmo teto de 28 dias e hierarquia de alvo do mute, além da permissão de moderar membros do Discord. O motivo aqui é opcional; sem ele, o bot guarda um motivo preventivo padrão. Um segundo uso em menos de dois segundos é recusado pelo cooldown."
+
+help.commands.warn.detail:
+    en: "Records a formal warning case for a member, with the reason kept in the moderation history."
+    pt-BR: "Registra um caso formal de advertência para um membro, com o motivo guardado no histórico de moderação."
+help.commands.warn.how:
+    en: "Checks that the target is not you, the bot or someone above your role, then records a warn case with the current time as both creation and expiration, credits you as moderator, publishes it to the log channel and replies with the case number. It does not change the member's roles or timeout."
+    pt-BR: "Confere que o alvo não é você, o bot ou alguém acima do seu cargo, registra um caso de advertência com o instante atual como criação e expiração, credita você como moderador, publica no canal de log e responde com o número do caso. Não altera cargos nem aplica castigo no membro."
+help.commands.warn.examples:
+    en: "`/warn user: @someone reason: Disrespectful language after a verbal warning`"
+    pt-BR: "`/advertir usuário: @alguém motivo: Linguagem desrespeitosa após aviso verbal`"
+help.commands.warn.notes:
+    en: "Guild only. Besides the bot permission, Discord requires Moderate Members. Warnings accumulate in the case history; edit the text later with `/punishment reason`."
+    pt-BR: "Somente em servidor. Além da permissão do bot, o Discord exige moderar membros. Advertências acumulam no histórico de casos; edite o texto depois com `/punishment motivo`."
+
+help.commands.clear.detail:
+    en: "Deletes recent messages sent by one user in the current channel."
+    pt-BR: "Apaga mensagens recentes enviadas por um usuário no canal atual."
+help.commands.clear.how:
+    en: "Fetches up to the requested amount from the latest 1 to 100 messages, keeps only messages from that author and never deletes pinned messages. Messages younger than 14 days are removed in bulk; older ones are deleted one by one because Discord's bulk endpoint rejects them. Single-message recent cases are deleted individually too."
+    pt-BR: "Busca até a quantidade pedida entre as últimas 1 a 100 mensagens, mantém apenas as do autor escolhido e nunca apaga mensagens fixadas. Mensagens com menos de 14 dias são removidas em lote; as mais antigas são apagadas uma a uma porque o lote do Discord as rejeita. Um caso recente com uma única mensagem também é apagado individualmente."
+help.commands.clear.examples:
+    en: "`/clear user: @someone amount: 50` — scans the latest 50 messages and removes that user's unpinned ones"
+    pt-BR: "`/clear usuário: @alguém quantidade: 50` — lê as últimas 50 mensagens e apaga as não fixadas desse usuário"
+help.commands.clear.notes:
+    en: "Guild only. Discord requires Manage Messages. The amount counts scanned messages, not deleted ones, and is limited to 1 to 100. The bot always reports how many messages were deleted; messages older than Discord's delete window may fail."
+    pt-BR: "Somente em servidor. O Discord exige gerenciar mensagens. A quantidade conta mensagens analisadas, não apagadas, e vai de 1 a 100. O bot sempre informa quantas mensagens apagou; mensagens fora da janela de exclusão do Discord podem falhar."
+
+help.commands.unsend.detail:
+    en: "Removes a message sent by the bot itself from the current channel, using its message id."
+    pt-BR: "Remove do canal atual uma mensagem enviada pelo próprio bot, usando o id da mensagem."
+help.commands.unsend.how:
+    en: "Parses the id, fetches the message in the current channel and refuses it when it was not authored by a bot. On success it deletes the message and confirms. It is meant to clean up bot artifacts such as report embeds or reason prompts."
+    pt-BR: "Interpreta o id, busca a mensagem no canal atual e a recusa quando não foi enviada por um bot. Em caso de sucesso, apaga a mensagem e confirma. Serve para limpar artefatos do bot, como embeds de denúncia ou pedidos de motivo."
+help.commands.unsend.examples:
+    en: "`/unsend message: 123456789012345678`"
+    pt-BR: "`/unsend mensagem: 123456789012345678`"
+help.commands.unsend.notes:
+    en: "Guild only. Accepts only a raw numeric id, not a message link, and only messages in the current channel. A message written by a human is refused with an explanation."
+    pt-BR: "Somente em servidor. Aceita só um id numérico puro, não um link de mensagem, e só mensagens do canal atual. Uma mensagem escrita por uma pessoa é recusada com uma explicação."
+
+help.commands.movecontent.detail:
+    en: "Moves the content of all messages from one channel to another, keeping the text and attachments together as new messages."
+    pt-BR: "Move o conteúdo de todas as mensagens de um canal para outro, mantendo texto e anexos juntos como novas mensagens."
+help.commands.movecontent.how:
+    en: "Refuses the same channel twice, asks for confirmation with buttons, then lists every message id in the origin channel. It processes attachments in small lots with a one-second pause, copies them to the destination and reports moved files, skipped messages and failures. Messages without files are skipped."
+    pt-BR: "Recusa o mesmo canal duas vezes, pede confirmação com botões e lista todos os ids de mensagens do canal de origem. Processa anexos em pequenos lotes com pausa de um segundo, copia para o destino e informa arquivos movidos, mensagens ignoradas e falhas. Mensagens sem arquivos são ignoradas."
+help.commands.movecontent.examples:
+    en: "`/movecontent origin-chat: #old destination-chat: #archive` — asks for confirmation before copying"
+    pt-BR: "`/moverconteudo chat-origem: #antigo chat-destino: #arquivo` — pede confirmação antes de copiar"
+help.commands.movecontent.notes:
+    en: "Guild only. Discord requires Administrator. The operation only copies content to the destination; it does not delete the original messages. Cancel the confirmation or let it expire to leave both channels untouched. Failures are counted and logged, not retried."
+    pt-BR: "Somente em servidor. O Discord exige administrador. A operação só copia o conteúdo para o destino; não apaga as mensagens originais. Cancele a confirmação ou deixe expirar para não alterar os canais. Falhas são contadas e registradas no log, sem nova tentativa."
+
+help.commands.case.detail:
+    en: "Shows the full record of one moderation case by its number."
+    pt-BR: "Mostra o registro completo de um caso de moderação pelo número."
+help.commands.case.how:
+    en: "Looks the case up in the current server's history and renders an embed with case number, kind, user, moderator, reason, creation time, expiry when different and whether it was undone. If the number does not exist in this server, it says so."
+    pt-BR: "Busca o caso no histórico do servidor atual e monta um embed com número, tipo, usuário, moderador, motivo, data de criação, expiração quando diferente e se foi desfeito. Se o número não existir neste servidor, informa isso."
+help.commands.case.examples:
+    en: "`/case case: 42`"
+    pt-BR: "`/caso caso: 42`"
+help.commands.case.notes:
+    en: "Guild only. Case numbers are sequential per server, so the same number in another server is a different case. The embed is a snapshot; use `/punishment list` for the whole story of a member."
+    pt-BR: "Somente em servidor. Os números de caso são sequenciais por servidor, então o mesmo número em outro servidor é outro caso. O embed é uma foto do momento; use `/punishment listar` para a história completa de um membro."
+
+help.commands.punishment.detail:
+    en: "The moderation history toolkit: list a member's cases, undo a case and edit a case's reason."
+    pt-BR: "O conjunto de ferramentas do histórico: listar os casos de um membro, desfazer um caso e editar o motivo de um caso."
+help.commands.punishment.how:
+    en: "Each subcommand works on the current server's cases. Undo marks the original case as undone and adds the inverse record credited to whoever ran the undo, while reason edits only the text and updates the case log embed in place. Every subcommand has its own page in this guide."
+    pt-BR: "Cada subcomando atua sobre os casos do servidor atual. Desfazer marca o caso original como desfeito e adiciona o registro inverso creditado a quem desfez, enquanto motivo edita só o texto e atualiza o embed de log do caso no lugar. Cada subcomando tem sua própria página neste guia."
+help.commands.punishment.examples:
+    en: "`/punishment list user: @someone` — browse the member's cases\n`/punishment undo case: 42 reason: Wrong target` — reverse a case"
+    pt-BR: "`/punishment listar usuário: @alguém` — navega pelos casos do membro\n`/punishment desfazer caso: 42 motivo: Alvo errado` — desfaz um caso"
+help.commands.punishment.notes:
+    en: "Guild only. Permissions are configured on the root punishment command, so all three subcommands share the same access. Open a subcommand below for its own parameters and rules."
+    pt-BR: "Somente em servidor. As permissões são configuradas no comando raiz punishment, então os três subcomandos compartilham o mesmo acesso. Abra um subcomando abaixo para ver seus próprios parâmetros e regras."
+
+help.commands.punishment.list.detail:
+    en: "Lists a member's cases in the current server, five per page, with kind, date, moderator, reason and case number."
+    pt-BR: "Lista os casos de um membro no servidor atual, cinco por página, com tipo, data, moderador, motivo e número do caso."
+help.commands.punishment.list.how:
+    en: "Loads every case affecting the member, orders them for display and clamps the requested page to the valid range. The footer shows the current page, total pages and total cases. A member with no cases gets an explanatory embed instead of an empty list."
+    pt-BR: "Carrega todos os casos que afetam o membro, ordena para exibir e ajusta a página pedida para o intervalo válido. O rodapé mostra página atual, total de páginas e total de casos. Um membro sem casos recebe um embed explicativo em vez de uma lista vazia."
+help.commands.punishment.list.examples:
+    en: "`/punishment list user: @someone` — first page\n`/punishment list user: @someone page: 2` — second page"
+    pt-BR: "`/punishment listar usuário: @alguém` — primeira página\n`/punishment listar usuário: @alguém página: 2` — segunda página"
+help.commands.punishment.list.notes:
+    en: "Guild only. Page numbers outside the range are clamped to the first or last existing page. Only cases from this server are listed; there is no cross-server lookup."
+    pt-BR: "Somente em servidor. Números de página fora do intervalo são ajustados para a primeira ou última página existente. Só são listados casos deste servidor; não há busca entre servidores."
+
+help.commands.punishment.undo.detail:
+    en: "Marks a case as undone and records the inverse punishment as a new case, so the history shows who reversed what and why."
+    pt-BR: "Marca um caso como desfeito e registra a punição inversa como um novo caso, para o histórico mostrar quem reverteu o quê e por quê."
+help.commands.punishment.undo.how:
+    en: "Finds the original case, checks that its kind can be undone and refuses when it cannot (a warn or kick has no inverse kind). It marks the original undone, adds the inverse case credited to the staff member who ran the command (never the original moderator), updates the original case log embed and confirms."
+    pt-BR: "Encontra o caso original, verifica se o tipo pode ser desfeito e recusa quando não pode (advertência ou expulsão não têm tipo inverso). Marca o original como desfeito, adiciona o caso inverso creditado a quem executou o comando (nunca ao moderador original), atualiza o embed de log do caso e confirma."
+help.commands.punishment.undo.examples:
+    en: "`/punishment undo case: 42 reason: Applied to the wrong member`"
+    pt-BR: "`/punishment desfazer caso: 42 motivo: Aplicado ao membro errado`"
+help.commands.punishment.undo.notes:
+    en: "Guild only. A reason is required. Undoing does not remove the original case; both records stay in history. Discord-side effects such as a ban or timeout are not automatically reverted by this command."
+    pt-BR: "Somente em servidor. O motivo é obrigatório. Desfazer não apaga o caso original; os dois registros ficam no histórico. Efeitos no Discord, como banimento ou castigo, não são revertidos automaticamente por este comando."
+
+help.commands.punishment.reason.detail:
+    en: "Rewrites the reason of an existing case without changing its kind, target, author or dates."
+    pt-BR: "Reescreve o motivo de um caso existente sem mudar tipo, alvo, autor ou datas."
+help.commands.punishment.reason.how:
+    en: "Checks that the case exists in this server, saves the new reason and updates the case's log embed in place so the published record matches the history. It replies confirming the case number."
+    pt-BR: "Confere que o caso existe neste servidor, salva o novo motivo e atualiza o embed de log do caso no lugar para o registro publicado acompanhar o histórico. Responde confirmando o número do caso."
+help.commands.punishment.reason.examples:
+    en: "`/punishment reason case: 42 new-reason: Corrected after reviewing the logs`"
+    pt-BR: "`/punishment motivo caso: 42 novo-motivo: Corrigido após revisar os logs`"
+help.commands.punishment.reason.notes:
+    en: "Guild only. The new reason replaces the old text completely. If the original log embed no longer exists, the history is still updated and the next update simply finds nothing to edit."
+    pt-BR: "Somente em servidor. O novo motivo substitui o texto antigo por completo. Se o embed de log original não existir mais, o histórico ainda é atualizado e a próxima atualização apenas não encontra o que editar."
+
+help.commands.topcase.detail:
+    en: "Groups all cases about one moderation topic in a single forum thread called a topcase."
+    pt-BR: "Agrupa todos os casos de um mesmo tópico de moderação em uma única thread de fórum chamada topcase."
+help.commands.topcase.how:
+    en: "A topcase is identified by a forum channel and a topic slug, and links a real Discord forum thread with the cases assigned to that topic. Opening, renaming, archiving and locking act on Discord first and only then update the index, so the index never claims a change Discord refused. Each subcommand has its own page."
+    pt-BR: "Um topcase é identificado por um canal de fórum e um slug de tópico e liga uma thread real do Discord aos casos atribuídos ao tópico. Abrir, renomear, arquivar e trancar agem primeiro no Discord e só depois atualizam o índice, para o índice nunca afirmar uma mudança que o Discord recusou. Cada subcomando tem sua própria página."
+help.commands.topcase.examples:
+    en: "`/topcase open forum: #topcases topic: raid-spam title: Raid on Friday`\n`/topcase view forum: #topcases topic: raid-spam`"
+    pt-BR: "`/topcase abrir fórum: #topcases tópico: raid-spam título: Raid na sexta`\n`/topcase ver fórum: #topcases tópico: raid-spam`"
+help.commands.topcase.notes:
+    en: "Guild only. The forum must really be a forum channel, and topic slugs use lowercase letters, digits and dashes. Permissions are configured on the root topcase command and shared by all subcommands."
+    pt-BR: "Somente em servidor. O canal precisa ser realmente um fórum, e slugs de tópico usam letras minúsculas, dígitos e hífens. As permissões são configuradas no comando raiz topcase e compartilhadas por todos os subcomandos."
+
+help.commands.topcase.open.detail:
+    en: "Opens a new topcase: creates a forum post for the topic and indexes it with its title and starter message."
+    pt-BR: "Abre um novo topcase: cria um post de fórum para o tópico e o indexa com título e mensagem inicial."
+help.commands.topcase.open.how:
+    en: "Requires a forum channel, validates the title as a thread name and refuses duplicate topics. It creates the forum post with a starter message naming the topic, stores the thread id, owner, title and starter message id, then replies with the topic and thread name. A Discord failure leaves no index entry."
+    pt-BR: "Exige um canal de fórum, valida o título como nome de thread e recusa tópicos duplicados. Cria o post de fórum com mensagem inicial nomeando o tópico, guarda id da thread, dono, título e id da mensagem inicial e responde com tópico e nome da thread. Uma falha no Discord não deixa entrada no índice."
+help.commands.topcase.open.examples:
+    en: "`/topcase open forum: #topcases topic: raid-spam title: Raid on Friday`"
+    pt-BR: "`/topcase abrir fórum: #topcases tópico: raid-spam título: Raid na sexta`"
+help.commands.topcase.open.notes:
+    en: "Guild only. Discord requires Moderate Members. The title follows thread name limits (up to 100 characters) and the topic slug must be unique; choose a lowercase slug with digits and dashes."
+    pt-BR: "Somente em servidor. O Discord exige moderar membros. O título segue os limites de nome de thread (até 100 caracteres) e o slug do tópico precisa ser único; use minúsculas, dígitos e hífens."
+
+help.commands.topcase.view.detail:
+    en: "Shows a topic's topcase digest: its cases and their details in a readable summary."
+    pt-BR: "Mostra o resumo de um topcase: seus casos e detalhes em um sumário legível."
+help.commands.topcase.view.how:
+    en: "Looks up the topcase by forum and topic in this server and renders the digest of its assigned cases. When the topic has no topcase, it replies that the topic was not found instead of an empty digest."
+    pt-BR: "Busca o topcase pelo fórum e tópico neste servidor e monta o sumário dos casos atribuídos. Quando o tópico não tem topcase, responde que não encontrou o tópico em vez de um sumário vazio."
+help.commands.topcase.view.examples:
+    en: "`/topcase view forum: #topcases topic: raid-spam`"
+    pt-BR: "`/topcase ver fórum: #topcases tópico: raid-spam`"
+help.commands.topcase.view.notes:
+    en: "Guild only. Read-only: it never changes the thread or its cases. Use `/topcase list` if you do not remember the topic slug."
+    pt-BR: "Somente em servidor. Somente leitura: nunca altera a thread nem seus casos. Use `/topcase listar` se não lembrar o slug do tópico."
+
+help.commands.topcase.assign.detail:
+    en: "Attaches an existing moderation case to a topcase topic so it appears in that topic's digest."
+    pt-BR: "Associa um caso de moderação existente a um tópico de topcase para ele aparecer no sumário do tópico."
+help.commands.topcase.assign.how:
+    en: "Takes the case number and the topic slug and links the case to that topic in this server. The case itself is not changed; the topcase digest and the case's topic link are updated. It confirms with the case number and topic."
+    pt-BR: "Recebe o número do caso e o slug do tópico e liga o caso a esse tópico neste servidor. O caso em si não muda; o sumário do topcase e o vínculo do caso com o tópico são atualizados. Confirma com o número do caso e o tópico."
+help.commands.topcase.assign.examples:
+    en: "`/topcase assign case: 42 topic: raid-spam`"
+    pt-BR: "`/topcase atribuir caso: 42 tópico: raid-spam`"
+help.commands.topcase.assign.notes:
+    en: "Guild only. Discord requires Moderate Members. The topic must already have a topcase and the case must exist in this server; otherwise the bot refuses with an explanation."
+    pt-BR: "Somente em servidor. O Discord exige moderar membros. O tópico precisa já ter um topcase e o caso precisa existir neste servidor; caso contrário, o bot recusa com uma explicação."
+
+help.commands.topcase.rename.detail:
+    en: "Renames the Discord forum thread of a topcase and updates its indexed title."
+    pt-BR: "Renomeia a thread de fórum do Discord de um topcase e atualiza o título indexado."
+help.commands.topcase.rename.how:
+    en: "Finds the topcase by forum and topic, validates the new title, renames the real thread on Discord first and only then updates the index. If either side says the topcase does not exist, it reports the missing topic."
+    pt-BR: "Encontra o topcase pelo fórum e tópico, valida o novo título, renomeia primeiro a thread real no Discord e só depois atualiza o índice. Se algum lado disser que o topcase não existe, informa o tópico ausente."
+help.commands.topcase.rename.examples:
+    en: "`/topcase rename forum: #topcases topic: raid-spam title: Raid on Friday night`"
+    pt-BR: "`/topcase renomear fórum: #topcases tópico: raid-spam título: Raid na sexta à noite`"
+help.commands.topcase.rename.notes:
+    en: "Guild only. Discord requires Moderate Members. The forum channel identifies where the thread lives; the topic slug identifies which topcase to rename. The new title follows Discord thread name limits."
+    pt-BR: "Somente em servidor. O Discord exige moderar membros. O canal de fórum indica onde a thread está; o slug do tópico indica qual topcase renomear. O novo título segue os limites de nome de thread do Discord."
+
+help.commands.topcase.archive.detail:
+    en: "Archives a topcase's forum thread to close the topic and keep its record out of active discussions."
+    pt-BR: "Arquiva a thread de fórum de um topcase para encerrar o tópico e manter o registro fora das discussões ativas."
+help.commands.topcase.archive.how:
+    en: "Locates the topcase by forum and topic, archives the real thread on Discord first and then marks it archived in the index. It confirms the topic or reports that no topcase was found."
+    pt-BR: "Localiza o topcase pelo fórum e tópico, arquiva primeiro a thread real no Discord e depois a marca como arquivada no índice. Confirma o tópico ou informa que nenhum topcase foi encontrado."
+help.commands.topcase.archive.examples:
+    en: "`/topcase archive forum: #topcases topic: raid-spam`"
+    pt-BR: "`/topcase arquivar fórum: #topcases tópico: raid-spam`"
+help.commands.topcase.archive.notes:
+    en: "Guild only. Discord requires Moderate Members. Archiving is reversible on Discord by unarchiving the thread; the index follows the next explicit topcase action. Archived threads still appear in `/topcase list` until removed from the index."
+    pt-BR: "Somente em servidor. O Discord exige moderar membros. Arquivar é reversível no Discord desarquivando a thread; o índice acompanha a próxima ação explícita de topcase. Threads arquivadas ainda aparecem em `/topcase listar` até saírem do índice."
+
+help.commands.topcase.lock.detail:
+    en: "Locks a topcase's forum thread so members can no longer post replies in it."
+    pt-BR: "Tranca a thread de fórum de um topcase para os membros não poderem mais responder nela."
+help.commands.topcase.lock.how:
+    en: "Locates the topcase by forum and topic, locks the real thread on Discord first and then marks it locked in the index. It confirms the topic or reports that the topcase was not found."
+    pt-BR: "Localiza o topcase pelo fórum e tópico, tranca primeiro a thread real no Discord e depois a marca como trancada no índice. Confirma o tópico ou informa que o topcase não foi encontrado."
+help.commands.topcase.lock.examples:
+    en: "`/topcase lock forum: #topcases topic: raid-spam`"
+    pt-BR: "`/topcase trancar fórum: #topcases tópico: raid-spam`"
+help.commands.topcase.lock.notes:
+    en: "Guild only. Discord requires Moderate Members. Locking stops new replies but keeps the thread readable; combine it with archive when the topic is finished."
+    pt-BR: "Somente em servidor. O Discord exige moderar membros. Trancar impede novas respostas mas mantém a thread legível; combine com arquivar quando o tópico terminar."
+
+help.commands.topcase.list.detail:
+    en: "Lists every topic slug that has a topcase in this server."
+    pt-BR: "Lista todos os slugs de tópico que têm topcase neste servidor."
+help.commands.topcase.list.how:
+    en: "Reads the topcase index for the current server and lists the topics in a simple bullet list. When there are none, it says so plainly instead of sending an empty message."
+    pt-BR: "Lê o índice de topcases do servidor atual e lista os tópicos em marcadores simples. Quando não há nenhum, informa isso claramente em vez de enviar uma mensagem vazia."
+help.commands.topcase.list.examples:
+    en: "`/topcase list`"
+    pt-BR: "`/topcase listar`"
+help.commands.topcase.list.notes:
+    en: "Guild only. It lists slugs, not thread titles; open `/topcase view` or the forum thread for the details."
+    pt-BR: "Somente em servidor. Lista slugs, não títulos de threads; abra `/topcase ver` ou a thread no fórum para os detalhes."
+
+help.commands.autoreport.detail:
+    en: "Manages autoreport presets: messages in a watched channel that receive a configured reaction are reported to a staff log channel."
+    pt-BR: "Gerencia presets de denúncia automática: mensagens em um canal vigiado que recebem a reação configurada são denunciadas para um canal de log da equipe."
+help.commands.autoreport.how:
+    en: "A preset stores a unique name, a watched channel, a log channel and an emoji. When a non-bot member reacts with that emoji on a message in the watched channel, the bot claims the report for that reporter, lifts their reaction, posts or updates a report embed in the log channel and counts reports. Each person can report a message once; another person reporting the same message increments the counter on the live embed. Removing a preset clears its report history."
+    pt-BR: "Um preset guarda nome único, canal vigiado, canal de log e um emoji. Quando um membro que não é bot reage com esse emoji em uma mensagem do canal vigiado, o bot reserva a denúncia para esse denunciante, remove a reação dele, publica ou atualiza um embed de denúncia no canal de log e conta as denúncias. Cada pessoa pode denunciar uma mensagem uma vez; outra pessoa denunciando a mesma mensagem incrementa o contador no embed ao vivo. Remover um preset apaga o histórico de denúncias dele."
+help.commands.autoreport.examples:
+    en: "`/autoreport create name: spam chat: #general log-chat: #reports emote: 🚩`\n`/autoreport list` — see presets and report counts"
+    pt-BR: "`/autoreport criar nome: spam chat: #geral canal-de-log: #denuncias emoji: 🚩`\n`/autoreport listar` — vê presets e contagens de denúncias"
+help.commands.autoreport.notes:
+    en: "Guild only. Presets are scoped to the server and names allow letters, digits and underscores up to 50 characters. A preset only watches reactions, never opens the report flow for autoemote; each subcommand has its own page below."
+    pt-BR: "Somente em servidor. Os presets pertencem ao servidor e nomes aceitam letras, dígitos e sublinhados até 50 caracteres. O preset só vigia reações, nunca abre o fluxo de denúncia para autoemoji; cada subcomando tem sua própria página abaixo."
+
+help.commands.autoreport.create.detail:
+    en: "Creates an autoreport preset that watches one channel for a chosen reaction and sends reports to a log channel."
+    pt-BR: "Cria um preset de denúncia automática que vigia um canal por uma reação escolhida e envia denúncias para um canal de log."
+help.commands.autoreport.create.how:
+    en: "Validates the unique preset name and accepts a Unicode emoji or a custom emoji reference. It stores the watched channel, log channel and emoji for the current server and confirms with the preset name. Reports start only after the preset exists."
+    pt-BR: "Valida o nome único do preset e aceita um emoji Unicode ou a referência de um emoji personalizado. Guarda canal vigiado, canal de log e emoji para o servidor atual e confirma com o nome do preset. As denúncias só começam depois que o preset existe."
+help.commands.autoreport.create.examples:
+    en: "`/autoreport create name: spam chat: #general log-chat: #reports emote: 🚩`\n`/autoreport create name: nsfw chat: #media log-chat: #reports emote: <:flag:123456789>`"
+    pt-BR: "`/autoreport criar nome: spam chat: #geral canal-de-log: #denuncias emoji: 🚩`\n`/autoreport criar nome: nsfw chat: #midia canal-de-log: #denuncias emoji: <:flag:123456789>`"
+help.commands.autoreport.create.notes:
+    en: "Guild only. The name must be unique across all presets of the server. The watched and log channels can be the same. Custom emoji must be usable in the server or the reaction match fails."
+    pt-BR: "Somente em servidor. O nome precisa ser único entre todos os presets do servidor. Os canais vigiado e de log podem ser o mesmo. Um emoji personalizado precisa ser utilizável no servidor ou a reação não casa."
+
+help.commands.autoreport.edit.detail:
+    en: "Changes any field of an existing autoreport preset: name, watched channel, log channel or emoji."
+    pt-BR: "Altera qualquer campo de um preset de denúncia existente: nome, canal vigiado, canal de log ou emoji."
+help.commands.autoreport.edit.how:
+    en: "Finds the preset by its current name and applies only the fields you pass. The new name must remain unique and the emoji, when passed, can be Unicode or custom. It confirms using the original name and keeps the existing report history keyed by the preset name changes accordingly."
+    pt-BR: "Encontra o preset pelo nome atual e aplica só os campos informados. O novo nome precisa continuar único e o emoji, quando informado, pode ser Unicode ou personalizado. Confirma usando o nome original e o histórico de denúncias acompanha o novo nome do preset."
+help.commands.autoreport.edit.examples:
+    en: "`/autoreport edit name: spam emote: ⚠️`\n`/autoreport edit name: spam new-name: flood log-chat: #mod-reports`"
+    pt-BR: "`/autoreport editar nome: spam emoji: ⚠️`\n`/autoreport editar nome: spam novo-nome: flood canal-de-log: #denuncias-mod`"
+help.commands.autoreport.edit.notes:
+    en: "Guild only. Fields left out stay unchanged; the command refuses when nothing valid is provided or when the preset name does not exist. Changing the name renames the preset history as well."
+    pt-BR: "Somente em servidor. Campos omitidos permanecem iguais; o comando recusa quando nada válido é informado ou quando o preset não existe. Mudar o nome renomeia também o histórico do preset."
+
+help.commands.autoreport.remove.detail:
+    en: "Deletes an autoreport preset and its stored report history."
+    pt-BR: "Apaga um preset de denúncia e o histórico de denúncias guardado dele."
+help.commands.autoreport.remove.how:
+    en: "Looks up the preset by name in the current server, checks that it is actually an autoreport preset and removes it together with its report claims and counts. It confirms the removal with the preset name."
+    pt-BR: "Busca o preset pelo nome no servidor atual, confere que ele é realmente um preset de denúncia e o remove junto com as reservas e contagens de denúncias. Confirma a remoção com o nome do preset."
+help.commands.autoreport.remove.examples:
+    en: "`/autoreport remove name: spam`"
+    pt-BR: "`/autoreport remover nome: spam`"
+help.commands.autoreport.remove.notes:
+    en: "Guild only. This is destructive: the preset stops watching immediately and its report history cannot be recovered. An autoemote preset with the same name is not removed by this command."
+    pt-BR: "Somente em servidor. É destrutivo: o preset para de vigiar imediatamente e o histórico de denúncias não pode ser recuperado. Um preset de autoemoji com o mesmo nome não é removido por este comando."
+
+help.commands.autoreport.list.detail:
+    en: "Lists every autoreport preset of the server with its channels, emoji and how many reports it has received."
+    pt-BR: "Lista todos os presets de denúncia do servidor com canais, emoji e quantas denúncias recebeu."
+help.commands.autoreport.list.how:
+    en: "Loads the server's report presets and their lifetime reported-message counts and renders an embed. When there are no presets, the embed explains that none are configured instead of showing an empty list."
+    pt-BR: "Carrega os presets de denúncia do servidor e as contagens totais de mensagens denunciadas e monta um embed. Quando não há presets, o embed explica que nenhum está configurado em vez de mostrar uma lista vazia."
+help.commands.autoreport.list.examples:
+    en: "`/autoreport list`"
+    pt-BR: "`/autoreport listar`"
+help.commands.autoreport.list.notes:
+    en: "Guild only. The count is per preset and covers reports accumulated until the preset is removed. Presets of other kinds such as autoemote are not shown here."
+    pt-BR: "Somente em servidor. A contagem é por preset e cobre as denúncias acumuladas até o preset ser removido. Presets de outros tipos, como autoemoji, não aparecem aqui."
+
+help.commands.autoreport.revert.detail:
+    en: "Reopens a reported message so the same reporter or others can report it again."
+    pt-BR: "Reabre uma mensagem denunciada para o mesmo denunciante ou outros poderem denunciá-la de novo."
+help.commands.autoreport.revert.how:
+    en: "Finds the preset by name and releases the report claim for the given message id or message link. It checks whether that message was actually reported under the preset and confirms either the revert or that it was not reported. Message links supply their channel id; raw ids use the current channel."
+    pt-BR: "Encontra o preset pelo nome e libera a reserva de denúncia da mensagem pelo id ou link informado. Confere se a mensagem estava realmente denunciada no preset e confirma a reversão ou que ela não estava denunciada. Links de mensagem trazem o id do canal; ids puros usam o canal atual."
+help.commands.autoreport.revert.examples:
+    en: "`/autoreport revert name: spam message: 123456789012345678`\n`/autoreport revert name: spam message: https://discord.com/channels/1/2/3`"
+    pt-BR: "`/autoreport reverter nome: spam mensagem: 123456789012345678`\n`/autoreport reverter nome: spam mensagem: https://discord.com/channels/1/2/3`"
+help.commands.autoreport.revert.notes:
+    en: "Guild only. An invalid id or link is refused with an explanatory error. Reverting removes the claim for that message; the published log embed and counter are not automatically rewritten."
+    pt-BR: "Somente em servidor. Um id ou link inválido é recusado com um erro explicativo. Reverter libera a reserva daquela mensagem; o embed de log publicado e o contador não são reescritos automaticamente."
+
+help.commands.autoreport.report.detail:
+    en: "Reports a specific message through the autoreport preset that watches its channel, as if a member had reacted to it."
+    pt-BR: "Denuncia uma mensagem específica pelo preset de denúncia que vigia o canal dela, como se um membro tivesse reagido."
+help.commands.autoreport.report.how:
+    en: "Accepts a message id or link, finds the report preset watching that channel and claims the report for you. A new report posts the report embed to the preset's log channel and confirms with the preset name. If you already reported that message, it tells you it was already reported. A failed delivery frees your claim."
+    pt-BR: "Aceita id ou link de mensagem, encontra o preset de denúncia que vigia o canal e reserva a denúncia para você. Uma denúncia nova publica o embed no canal de log do preset e confirma com o nome do preset. Se você já denunciou a mensagem, informa que ela já foi denunciada. Uma entrega falha libera sua reserva."
+help.commands.autoreport.report.examples:
+    en: "`/autoreport report message: 123456789012345678`\n`/autoreport report message: https://discord.com/channels/1/2/3`"
+    pt-BR: "`/autoreport report mensagem: 123456789012345678`\n`/autoreport report mensagem: https://discord.com/channels/1/2/3`"
+help.commands.autoreport.report.notes:
+    en: "Guild only. The channel must have a report preset watching it; otherwise the bot explains that no preset covers that channel. This command never marks the message with a reaction."
+    pt-BR: "Somente em servidor. O canal precisa ter um preset de denúncia vigiando; senão o bot explica que nenhum preset cobre aquele canal. Este comando nunca marca a mensagem com reação."
+
+help.commands.autoemote.detail:
+    en: "Manages autoemote presets: the bot automatically reacts with a configured emoji to every new message in a channel."
+    pt-BR: "Gerencia presets de autoemoji: o bot reage automaticamente com um emoji configurado a cada nova mensagem em um canal."
+help.commands.autoemote.how:
+    en: "A preset stores a unique name, a channel and an emoji. New human messages in that channel receive the reaction; it is decorative and never opens the report flow. Presets of this kind are separate from autoreport even when they share a name. Each subcommand has its own page."
+    pt-BR: "Um preset guarda nome único, canal e emoji. Novas mensagens de pessoas nesse canal recebem a reação; ela é decorativa e nunca abre o fluxo de denúncia. Presets deste tipo são separados dos de denúncia mesmo quando têm o mesmo nome. Cada subcomando tem sua página."
+help.commands.autoemote.examples:
+    en: "`/autoemote create name: wave chat: #general emote: 👋`\n`/autoemote list`"
+    pt-BR: "`/autoemoji criar nome: ola chat: #geral emoji: 👋`\n`/autoemoji listar`"
+help.commands.autoemote.notes:
+    en: "Guild only. Preset names allow letters, digits and underscores up to 50 characters and are shared with autoreport names in the server. The bot's reaction follows the channel's permissions; a missing permission is logged, not retried."
+    pt-BR: "Somente em servidor. Nomes de preset aceitam letras, dígitos e sublinhados até 50 caracteres e dividem o espaço com nomes de denúncia no servidor. A reação do bot depende das permissões do canal; permissão ausente é registrada no log, sem nova tentativa."
+
+help.commands.autoemote.create.detail:
+    en: "Creates an autoemote preset that reacts to new messages in a channel with a chosen emoji."
+    pt-BR: "Cria um preset de autoemoji que reage a novas mensagens em um canal com um emoji escolhido."
+help.commands.autoemote.create.how:
+    en: "Validates the unique preset name, accepts a Unicode or custom emoji, stores the channel and emoji for this server and confirms with the preset name. From then on every new human message in that channel receives the reaction."
+    pt-BR: "Valida o nome único do preset, aceita um emoji Unicode ou personalizado, guarda canal e emoji para este servidor e confirma com o nome do preset. A partir daí, toda nova mensagem de pessoa nesse canal recebe a reação."
+help.commands.autoemote.create.examples:
+    en: "`/autoemote create name: wave chat: #general emote: 👋`"
+    pt-BR: "`/autoemoji criar nome: ola chat: #geral emoji: 👋`"
+help.commands.autoemote.create.notes:
+    en: "Guild only. The name must be unique among presets of the server, and the bot needs Add Reactions permission in the target channel. Custom emoji must be usable in the server."
+    pt-BR: "Somente em servidor. O nome precisa ser único entre os presets do servidor e o bot precisa de permissão para adicionar reações no canal escolhido. Um emoji personalizado precisa ser utilizável no servidor."
+
+help.commands.autoemote.edit.detail:
+    en: "Changes the name, channel or emoji of an existing autoemote preset."
+    pt-BR: "Altera nome, canal ou emoji de um preset de autoemoji existente."
+help.commands.autoemote.edit.how:
+    en: "Finds the preset by current name, applies only the provided fields and keeps the channel and emoji in sync for new messages. The new name must stay unique. It confirms using the original name."
+    pt-BR: "Encontra o preset pelo nome atual, aplica só os campos informados e mantém canal e emoji alinhados para as novas mensagens. O novo nome precisa continuar único. Confirma usando o nome original."
+help.commands.autoemote.edit.examples:
+    en: "`/autoemote edit name: wave emote: 🎉`\n`/autoemote edit name: wave new-name: party chat: #off-topic`"
+    pt-BR: "`/autoemoji editar nome: ola emoji: 🎉`\n`/autoemoji editar nome: ola novo-nome: festa chat: #off-topic`"
+help.commands.autoemote.edit.notes:
+    en: "Guild only. Omitted fields stay unchanged. An autoemote preset is never edited through the autoreport command, and vice versa, even when names look similar."
+    pt-BR: "Somente em servidor. Campos omitidos permanecem iguais. Um preset de autoemoji nunca é editado pelo comando de denúncia, e vice-versa, mesmo com nomes parecidos."
+
+help.commands.autoemote.remove.detail:
+    en: "Deletes an autoemote preset so the bot stops reacting for it."
+    pt-BR: "Apaga um preset de autoemoji para o bot parar de reagir por ele."
+help.commands.autoemote.remove.how:
+    en: "Finds the preset by name, checks that it belongs to autoemote and refuses a preset of another kind. It removes the preset and confirms with its name."
+    pt-BR: "Encontra o preset pelo nome, confere que ele pertence ao autoemoji e recusa um preset de outro tipo. Remove o preset e confirma com o nome dele."
+help.commands.autoemote.remove.examples:
+    en: "`/autoemote remove name: wave`"
+    pt-BR: "`/autoemoji remover nome: ola`"
+help.commands.autoemote.remove.notes:
+    en: "Guild only. The deletion is immediate and cannot be undone; a report preset with the same name is not affected."
+    pt-BR: "Somente em servidor. A remoção é imediata e não pode ser desfeita; um preset de denúncia com o mesmo nome não é afetado."
+
+help.commands.autoemote.list.detail:
+    en: "Lists the autoemote presets of the server with their channels and emojis."
+    pt-BR: "Lista os presets de autoemoji do servidor com seus canais e emojis."
+help.commands.autoemote.list.how:
+    en: "Loads the server's emote presets and renders an embed listing each name, channel and emoji. When there are none, the embed says the list is empty."
+    pt-BR: "Carrega os presets de emoji do servidor e monta um embed listando nome, canal e emoji de cada um. Quando não há nenhum, o embed informa que a lista está vazia."
+help.commands.autoemote.list.examples:
+    en: "`/autoemote list`"
+    pt-BR: "`/autoemoji listar`"
+help.commands.autoemote.list.notes:
+    en: "Guild only. Only autoemote presets are listed here; report presets have their own listing in `/autoreport list`."
+    pt-BR: "Somente em servidor. Só presets de autoemoji aparecem aqui; presets de denúncia têm sua própria lista em `/autoreport listar`."
+
+help.commands.config.detail:
+    en: "Changes the server's bot settings: log channel, pearl channel and per-command permissions."
+    pt-BR: "Altera as configurações do bot no servidor: canal de log, canal de pérolas e permissões por comando."
+help.commands.config.how:
+    en: "Each subcommand changes one kind of setting for the current server. Channel settings are stored with the server and apply immediately; permission changes update both the in-memory table and the permissions file right away. Every subcommand has its own detailed page below."
+    pt-BR: "Cada subcomando altera um tipo de configuração do servidor atual. Configurações de canal ficam guardadas com o servidor e valem na hora; mudanças de permissão atualizam imediatamente tanto a tabela em memória quanto o arquivo de permissões. Cada subcomando tem sua página detalhada abaixo."
+help.commands.config.examples:
+    en: "`/config log-channel channel: #mod-logs`\n`/config pearl-channel channel: #memes`\n`/config command-permissions command: ban allow-list: private`"
+    pt-BR: "`/config canal-de-log canal: #logs-mod`\n`/config canal-de-pérolas canal: #memes`\n`/config permissões-de-comando comando: ban lista-permitida: private`"
+help.commands.config.notes:
+    en: "Guild only. Discord requires Administrator for every configuration subcommand. Permissions on the root config command are configured in the bot; open a subcommand below for parameters and details."
+    pt-BR: "Somente em servidor. O Discord exige administrador para todo subcomando de configuração. As permissões do comando raiz config são configuradas no bot; abra um subcomando abaixo para parâmetros e detalhes."
+
+help.commands.config.log_channel.detail:
+    en: "Chooses the channel where the bot publishes moderation events such as opened cases, undone cases and edited reasons."
+    pt-BR: "Escolhe o canal onde o bot publica eventos de moderação, como casos abertos, casos desfeitos e motivos editados."
+help.commands.config.log_channel.how:
+    en: "Saves the chosen channel id for the current server and confirms with a channel mention. From then on moderation events are sent there, and existing case embeds are edited in place when they change. Logging is best effort: a failed log never undoes or blocks the moderation action."
+    pt-BR: "Guarda o id do canal escolhido para o servidor atual e confirma com uma menção ao canal. A partir daí os eventos de moderação são enviados para lá, e embeds de casos existentes são editados no lugar quando mudam. O log é melhor esforço: uma falha ao registrar nunca desfaz nem bloqueia a ação de moderação."
+help.commands.config.log_channel.examples:
+    en: "`/config log-channel channel: #mod-logs`"
+    pt-BR: "`/config canal-de-log canal: #logs-mod`"
+help.commands.config.log_channel.notes:
+    en: "Guild only. Discord requires Administrator. To stop publishing logs, point the channel to a private staff channel or deny the bot Send Messages there; the configuration file is not edited by hand."
+    pt-BR: "Somente em servidor. O Discord exige administrador. Para parar de publicar logs, aponte para um canal privado da equipe ou negue o envio de mensagens do bot lá; o arquivo de configuração não é editado à mão."
+
+help.commands.config.pearl_channel.detail:
+    en: "Sets the default channel from which `/pearl` picks old memes when no channel argument is given."
+    pt-BR: "Define o canal padrão de onde `/pérola` escolhe memes antigos quando nenhum canal é informado."
+help.commands.config.pearl_channel.how:
+    en: "Saves the chosen channel id for the current server and confirms with a channel mention. Running `/pearl` without a channel then scans that channel; a channel passed directly to `/pearl` overrides it for that call only."
+    pt-BR: "Guarda o id do canal escolhido para o servidor atual e confirma com uma menção ao canal. Executar `/pérola` sem canal passa a ler esse canal; um canal passado direto para `/pérola` tem prioridade apenas naquela chamada."
+help.commands.config.pearl_channel.examples:
+    en: "`/config pearl-channel channel: #memes`"
+    pt-BR: "`/config canal-de-pérolas canal: #memes`"
+help.commands.config.pearl_channel.notes:
+    en: "Guild only. Discord requires Administrator. If no default is configured, `/pearl` without a channel explains that there is no pearl channel yet."
+    pt-BR: "Somente em servidor. O Discord exige administrador. Sem um padrão configurado, `/pérola` sem canal explica que ainda não há canal de pérolas."
+
+help.commands.config.command_permissions.detail:
+    en: "Sets which roles may run one command in this server, accepting public, private or a comma-separated list of role ids."
+    pt-BR: "Define quais cargos podem executar um comando neste servidor, aceitando public, private ou uma lista de ids de cargos separada por vírgulas."
+help.commands.config.command_permissions.how:
+    en: "Ensures the command row exists for the server, parses the allow-list and updates the command's exec policy immediately in memory and in the permissions file. A private policy only lets administrators run it, public allows everyone and a role list allows those roles plus administrators. Unknown role ids are dropped; an empty valid list is refused."
+    pt-BR: "Garante que a linha do comando existe para o servidor, interpreta a lista permitida e atualiza a política de execução do comando imediatamente em memória e no arquivo de permissões. A política private só deixa administradores executarem, public libera todos e uma lista de cargos libera esses cargos mais administradores. Ids de cargos desconhecidos são descartados; uma lista válida vazia é recusada."
+help.commands.config.command_permissions.examples:
+    en: "`/config command-permissions command: ban allow-list: private`\n`/config command-permissions command: warn allow-list: 111111111111111111,222222222222222222`\n`/config command-permissions command: ping allow-list: public`"
+    pt-BR: "`/config permissões-de-comando comando: ban lista-permitida: private`\n`/config permissões-de-comando comando: warn lista-permitida: 111111111111111111,222222222222222222`\n`/config permissões-de-comando comando: ping lista-permitida: public`"
+help.commands.config.command_permissions.notes:
+    en: "Guild only. Discord requires Administrator. This changes the exec dimension only; use `/config permissions` for the guided editor that handles both read and exec. The developer id always bypasses these policies."
+    pt-BR: "Somente em servidor. O Discord exige administrador. Isto altera apenas a dimensão de execução; use `/config permissões` para o editor guiado que trata leitura e execução. O id de desenvolvedor sempre ignora essas políticas."
+
+help.commands.config.permissions.detail:
+    en: "Opens a guided interactive editor to view and change the read and exec permissions of every command in the server."
+    pt-BR: "Abre um editor interativo guiado para ver e mudar as permissões de leitura e execução de cada comando no servidor."
+help.commands.config.permissions.how:
+    en: "Lists every root command with its current read and exec policy, lets you pick a command and choose public, private or specific roles for each dimension, keeps unsaved edits while you navigate and saves all changes to the database and permissions file when you press Save. Cancel discards pending edits, and the session expires after five idle minutes."
+    pt-BR: "Lista cada comando raiz com suas políticas atuais de leitura e execução, deixa escolher um comando e optar por public, private ou cargos específicos em cada dimensão, mantém edições não salvas ao navegar e salva tudo no banco e no arquivo de permissões ao pressionar Salvar. Cancelar descarta edições pendentes e a sessão expira após cinco minutos sem interação."
+help.commands.config.permissions.examples:
+    en: "`/config permissions` — open the editor\n`/config permissions ephemeral: false` — show the editor in the channel for staff review"
+    pt-BR: "`/config permissões` — abre o editor\n`/config permissões efêmero: false` — mostra o editor no canal para revisão da equipe"
+help.commands.config.permissions.notes:
+    en: "Guild only. Discord requires Administrator. The editor lists read and exec independently: read controls who can see and consult a command, exec controls who can run it. Administrators always pass both, and the developer id bypasses everything. Only the author of the session can operate the editor."
+    pt-BR: "Somente em servidor. O Discord exige administrador. O editor lista leitura e execução de forma independente: leitura controla quem pode ver e consultar um comando, execução controla quem pode rodá-lo. Administradores sempre passam nas duas e o id de desenvolvedor ignora tudo. Só quem abriu a sessão pode operar o editor."

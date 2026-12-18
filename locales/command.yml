@@ -852,3 +852,142 @@ command.suggest.tally.message_id.name:
 command.suggest.tally.message_id.description:
     en: "Message id or link of the suggestion."
     pt-BR: "Id ou link da mensagem da sugestão."
+
+command.help.name:
+    en: "help"
+    pt-BR: "ajuda"
+command.help.description:
+    en: "Browse every command you can see on this server."
+    pt-BR: "Navegue por todos os comandos que você pode ver neste servidor."
+command.help.target.name:
+    en: "command"
+    pt-BR: "comando"
+command.help.target.description:
+    en: "Command or subcommand to open directly."
+    pt-BR: "Comando ou subcomando para abrir diretamente."
+command.help.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.help.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.ticket.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.ticket.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.suggest.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.suggest.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.suggest.tally.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.suggest.tally.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.topcase.view.forum.name:
+    en: "forum"
+    pt-BR: "fórum"
+command.topcase.view.forum.description:
+    en: "Forum channel hosting the topcase."
+    pt-BR: "Canal de fórum que hospeda o topcase."
+command.topcase.view.topic.name:
+    en: "topic"
+    pt-BR: "tópico"
+command.topcase.view.topic.description:
+    en: "Topic slug."
+    pt-BR: "Slug do tópico."
+command.topcase.view.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.topcase.view.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.topcase.archive.forum.name:
+    en: "forum"
+    pt-BR: "fórum"
+command.topcase.archive.forum.description:
+    en: "Forum channel hosting the topcase."
+    pt-BR: "Canal de fórum que hospeda o topcase."
+command.topcase.archive.topic.name:
+    en: "topic"
+    pt-BR: "tópico"
+command.topcase.archive.topic.description:
+    en: "Topic slug."
+    pt-BR: "Slug do tópico."
+command.topcase.archive.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.topcase.archive.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.topcase.lock.forum.name:
+    en: "forum"
+    pt-BR: "fórum"
+command.topcase.lock.forum.description:
+    en: "Forum channel hosting the topcase."
+    pt-BR: "Canal de fórum que hospeda o topcase."
+command.topcase.lock.topic.name:
+    en: "topic"
+    pt-BR: "tópico"
+command.topcase.lock.topic.description:
+    en: "Topic slug."
+    pt-BR: "Slug do tópico."
+command.topcase.lock.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.topcase.lock.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.topcase.list.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.topcase.list.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.ping.name:
+    en: "ping"
+    pt-BR: "ping"
+command.ping.description:
+    en: "Check the bot's gateway heartbeat latency."
+    pt-BR: "Verifica a latência do heartbeat do gateway do bot."
+
+command.kick.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.kick.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.topcase.open.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.topcase.open.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.topcase.rename.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.topcase.rename.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
+
+command.topcase.assign.ephemeral.name:
+    en: "ephemeral"
+    pt-BR: "efêmero"
+command.topcase.assign.ephemeral.description:
+    en: "Hide the reply?"
+    pt-BR: "Esconder a resposta?"
