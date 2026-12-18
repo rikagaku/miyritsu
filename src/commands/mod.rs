@@ -8,6 +8,7 @@ pub mod util;
 pub fn get_commands() -> Vec<poise::Command<BotData, crate::handlers::error::BotErr>> {
     vec![
         util::ping::ping(),
+        util::help::help(),
         util::feedback::feedback(),
         util::pearl::pearl(),
         util::request::ticket(),
@@ -49,6 +50,7 @@ mod tests {
         let names: Vec<String> = get_commands().into_iter().map(|c| c.name).collect();
         for expected in [
             "ping",
+            "help",
             "kick",
             "ban",
             "mute",
