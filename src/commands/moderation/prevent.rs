@@ -29,7 +29,13 @@ pub async fn prevent(
     let mut member = guild_id.member(&http, user.id).await?;
     member
         .disable_communication_until_datetime(&http, expires_at.into())
-        .await?;
+        .await
+        .map_err(|err| {
+            crate::handlers::discord_errors::wrap(
+                crate::handlers::discord_errors::BotAction::Timeout,
+                err,
+            )
+        })?;
 
     let reason = reason_or_fallback(reason, &t!("reply.prevent.default_reason"));
 
