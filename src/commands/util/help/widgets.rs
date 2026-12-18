@@ -77,108 +77,109 @@ fn parameter_lines(entry: &Entry, locale: &str) -> Vec<String> {
         .collect()
 }
 
+fn entry_line(entry: &Entry, locale: &str) -> String {
+    let mut line = format!("• **{}** — {}", entry.display_full(), entry.summary);
+    if !entry.access.exec {
+        line.push_str(&format!(
+            " · `{}`",
+            lookup_or("help.ui.view_only", locale, "view only")
+        ));
+    }
+    line
+}
+
 fn command_lines(entries: &[&Entry], locale: &str) -> String {
     entries
         .iter()
-        .map(|entry| {
-            let mut line = format!("• **{}** — {}", entry.display_full(), entry.summary);
-            if !entry.access.exec {
-                line.push_str(&format!(
-                    " · `{}`",
-                    lookup_or("help.ui.view_only", locale, "view only")
-                ));
-            }
-            line
-        })
+        .map(|entry| entry_line(entry, locale))
         .collect::<Vec<_>>()
         .join("\n")
 }
 
+fn home_description(model: &Model, session: &Session, locale: &str) -> String {
+    let mut description = String::new();
+    if let Some(notice) = &session.notice {
+        description.push_str(&format!("> {notice}\n\n"));
+    }
+    description.push_str(&lookup_or("help.ui.home_intro", locale, ""));
+    let categories = model.categories();
+    if categories.is_empty() {
+        description.push_str("\n\n");
+        description.push_str(&lookup_or("help.ui.no_commands", locale, ""));
+    } else {
+        for category in categories {
+            description.push_str(&format!(
+                "\n\n**{}** — {}",
+                category_name(category, locale),
+                category_description(category, locale)
+            ));
+        }
+    }
+    description
+}
+
+fn home_embed(model: &Model, session: &Session, locale: &str) -> CreateEmbed {
+    let count = t!(
+        "help.ui.command_count",
+        locale = locale,
+        count = model.command_count()
+    )
+    .to_string();
+    CreateEmbed::new()
+        .title(lookup_or("help.ui.title", locale, "Help"))
+        .description(home_description(model, session, locale))
+        .color(HELP_COLOR)
+        .footer(CreateEmbedFooter::new(count))
+}
+
+fn category_embed(model: &Model, category: Category, locale: &str) -> CreateEmbed {
+    let roots = model.root_entries(category);
+    CreateEmbed::new()
+        .title(category_name(category, locale))
+        .description(format!(
+            "{}\n\n{}",
+            category_description(category, locale),
+            command_lines(&roots, locale)
+        ))
+        .color(HELP_COLOR)
+        .footer(CreateEmbedFooter::new(category_name(category, locale)))
+}
+
+fn empty_command_embed(locale: &str) -> CreateEmbed {
+    CreateEmbed::new()
+        .title(lookup_or("help.ui.title", locale, "Help"))
+        .description(lookup_or(
+            "help.ui.no_commands",
+            locale,
+            "No commands available.",
+        ))
+        .color(HELP_COLOR)
+}
+
 /// Render the embed of the current page.
 pub fn render_embed(model: &Model, session: &Session, locale: &str, locked: bool) -> CreateEmbed {
-    let footer = if locked {
-        lookup_or("help.ui.session_ended", locale, "Session ended.")
-    } else {
-        String::new()
-    };
-
     let embed = match &session.view {
-        View::Home => {
-            let mut description = String::new();
-            if let Some(notice) = &session.notice {
-                description.push_str(&format!("> {notice}\n\n"));
-            }
-            description.push_str(&lookup_or("help.ui.home_intro", locale, ""));
-
-            let categories = model.categories();
-            if categories.is_empty() {
-                description.push_str("\n\n");
-                description.push_str(&lookup_or("help.ui.no_commands", locale, ""));
-            } else {
-                for category in categories {
-                    description.push_str(&format!(
-                        "\n\n**{}** — {}",
-                        category_name(category, locale),
-                        category_description(category, locale)
-                    ));
-                }
-            }
-
-            let mut built = CreateEmbed::new()
-                .title(lookup_or("help.ui.title", locale, "Help"))
-                .description(description)
-                .color(HELP_COLOR);
-            if !locked {
-                let count = t!(
-                    "help.ui.command_count",
-                    locale = locale,
-                    count = model.command_count()
-                )
-                .to_string();
-                built = built.footer(CreateEmbedFooter::new(count));
-            }
-            built
-        }
-        View::Category(category) => {
-            let roots = model.root_entries(*category);
-            let title = category_name(*category, locale);
-            let description = format!(
-                "{}\n\n{}",
-                category_description(*category, locale),
-                command_lines(&roots, locale)
-            );
-            CreateEmbed::new()
-                .title(title)
-                .description(description)
-                .color(HELP_COLOR)
-                .footer(CreateEmbedFooter::new(category_name(*category, locale)))
-        }
+        View::Home => home_embed(model, session, locale),
+        View::Category(category) => category_embed(model, *category, locale),
         View::Command(path) => match model.entry(path) {
             Some(entry) => render_command(model, entry, locale),
-            None => CreateEmbed::new()
-                .title(lookup_or("help.ui.title", locale, "Help"))
-                .description(lookup_or(
-                    "help.ui.no_commands",
-                    locale,
-                    "No commands available.",
-                ))
-                .color(HELP_COLOR),
+            None => empty_command_embed(locale),
         },
     };
 
-    if footer.is_empty() {
-        embed
+    if locked {
+        embed.footer(CreateEmbedFooter::new(lookup_or(
+            "help.ui.session_ended",
+            locale,
+            "Session ended.",
+        )))
     } else {
-        embed.footer(CreateEmbedFooter::new(footer))
+        embed
     }
 }
 
-fn render_command(model: &Model, entry: &Entry, locale: &str) -> CreateEmbed {
+fn command_base_embed(entry: &Entry, locale: &str) -> CreateEmbed {
     let detail_key = format!("help.commands.{}.detail", entry.path);
-    let how_key = format!("help.commands.{}.how", entry.path);
-    let examples_key = format!("help.commands.{}.examples", entry.path);
-    let notes_key = format!("help.commands.{}.notes", entry.path);
-
     let detail = view::lookup(&detail_key, locale).unwrap_or_else(|| entry.summary.clone());
     let access = if entry.access.exec {
         lookup_or("help.ui.can_run", locale, "You can run this command.")
@@ -186,7 +187,13 @@ fn render_command(model: &Model, entry: &Entry, locale: &str) -> CreateEmbed {
         lookup_or("help.ui.view_only", locale, "View only.")
     };
 
-    let mut embed = CreateEmbed::new()
+    let params = parameter_lines(entry, locale);
+    let params_text = if params.is_empty() {
+        lookup_or("help.ui.no_parameters", locale, "No parameters.")
+    } else {
+        params.join("\n")
+    };
+    CreateEmbed::new()
         .title(entry.display_full())
         .description(detail)
         .color(HELP_COLOR)
@@ -200,67 +207,56 @@ fn render_command(model: &Model, entry: &Entry, locale: &str) -> CreateEmbed {
             lookup_or("help.ui.category", locale, "Category"),
             category_name(entry.category, locale),
             true,
-        );
-
-    let params = parameter_lines(entry, locale);
-    let params_text = if params.is_empty() {
-        lookup_or("help.ui.no_parameters", locale, "No parameters.")
-    } else {
-        params.join("\n")
-    };
-    embed = embed.field(
-        lookup_or("help.ui.parameters", locale, "Parameters"),
-        truncate_chars(&params_text, 1024),
-        false,
-    );
-
-    if let Some(how) = view::lookup(&how_key, locale) {
-        embed = embed.field(
-            lookup_or("help.ui.how", locale, "How it works"),
-            truncate_chars(&how, 1024),
+        )
+        .field(
+            lookup_or("help.ui.parameters", locale, "Parameters"),
+            truncate_chars(&params_text, 1024),
             false,
-        );
-    }
-    if let Some(examples) = view::lookup(&examples_key, locale) {
-        embed = embed.field(
-            lookup_or("help.ui.examples", locale, "Examples"),
-            truncate_chars(&examples, 1024),
-            false,
-        );
-    }
-    if let Some(notes) = view::lookup(&notes_key, locale) {
-        embed = embed.field(
-            lookup_or("help.ui.notes", locale, "Notes"),
-            truncate_chars(&notes, 1024),
-            false,
-        );
-    }
+        )
+}
 
-    if !entry.subcommands.is_empty() {
-        let children = model.child_entries(&entry.path);
-        let lines = children
-            .iter()
-            .map(|child| {
-                let mut line = format!("• **{}** — {}", child.display_full(), child.summary);
-                if !child.access.exec {
-                    line.push_str(&format!(
-                        " · `{}`",
-                        lookup_or("help.ui.view_only", locale, "view only")
-                    ));
-                }
-                line
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        let hint = lookup_or("help.ui.subcommands_hint", locale, "");
-        embed = embed.field(
-            lookup_or("help.ui.subcommands", locale, "Subcommands"),
-            truncate_chars(&format!("{lines}\n\n{hint}"), 1024),
-            false,
-        );
+fn guidance_fields(mut embed: CreateEmbed, entry: &Entry, locale: &str) -> CreateEmbed {
+    let fields = [
+        ("how", "help.ui.how", "How it works"),
+        ("examples", "help.ui.examples", "Examples"),
+        ("notes", "help.ui.notes", "Notes"),
+    ];
+    for (suffix, label_key, fallback) in fields {
+        let content_key = format!("help.commands.{}.{suffix}", entry.path);
+        if let Some(content) = view::lookup(&content_key, locale) {
+            embed = embed.field(
+                lookup_or(label_key, locale, fallback),
+                truncate_chars(&content, 1024),
+                false,
+            );
+        }
     }
-
     embed
+}
+
+fn subcommands_field(
+    embed: CreateEmbed,
+    model: &Model,
+    entry: &Entry,
+    locale: &str,
+) -> CreateEmbed {
+    if entry.subcommands.is_empty() {
+        return embed;
+    }
+    let children = model.child_entries(&entry.path);
+    let lines = command_lines(&children, locale);
+    let hint = lookup_or("help.ui.subcommands_hint", locale, "");
+    embed.field(
+        lookup_or("help.ui.subcommands", locale, "Subcommands"),
+        truncate_chars(&format!("{lines}\n\n{hint}"), 1024),
+        false,
+    )
+}
+
+fn render_command(model: &Model, entry: &Entry, locale: &str) -> CreateEmbed {
+    let embed = command_base_embed(entry, locale);
+    let embed = guidance_fields(embed, entry, locale);
+    subcommands_field(embed, model, entry, locale)
 }
 
 fn category_select(model: &Model, locale: &str, locked: bool) -> CreateActionRow {
@@ -417,6 +413,19 @@ pub fn render_components(
 
     rows.push(nav_row(&session.view, locale, locked));
     rows
+}
+
+/// Render both halves of one page so session updates stay in sync.
+pub fn page(
+    model: &Model,
+    session: &Session,
+    locale: &str,
+    locked: bool,
+) -> (CreateEmbed, Vec<CreateActionRow>) {
+    (
+        render_embed(model, session, locale, locked),
+        render_components(model, session, locale, locked),
+    )
 }
 
 /// Selected value of a string select interaction, when present.

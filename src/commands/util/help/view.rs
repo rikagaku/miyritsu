@@ -330,39 +330,58 @@ pub fn build_model<F>(
 where
     F: Fn(&str) -> CommandAccess,
 {
-    let mut collected: Vec<Entry> = Vec::new();
-
+    let mut entries: Vec<Entry> = Vec::new();
     for command in commands {
-        let root_path = command.name.clone();
-        let Some(meta) = catalog::meta(&root_path) else {
-            continue;
-        };
-        let access = access_for(&root_path);
-        if !access.read {
-            continue;
-        }
-
-        let display = localized_name(&format!("command.{root_path}.name"), locale, &command.name);
-        visit(
-            command,
-            &root_path,
-            None,
-            meta.category,
-            access,
-            vec![display],
-            vec![command.name.clone()],
-            locale,
-            &mut collected,
-        );
+        push_root(command, locale, &access_for, &mut entries);
     }
+    let mut collected = entries;
+    resolve_links(&mut collected);
+    collected.sort_by_key(|entry| catalog::position(&entry.path).unwrap_or(usize::MAX));
 
+    Model {
+        locale: locale.to_string(),
+        entries: collected,
+    }
+}
+
+fn push_root<F>(
+    command: &poise::Command<BotData, BotErr>,
+    locale: &str,
+    access_for: &F,
+    out: &mut Vec<Entry>,
+) where
+    F: Fn(&str) -> CommandAccess,
+{
+    let root_path = command.name.clone();
+    let Some(meta) = catalog::meta(&root_path) else {
+        return;
+    };
+    let access = access_for(&root_path);
+    if !access.read {
+        return;
+    }
+    let display = localized_name(&format!("command.{root_path}.name"), locale, &command.name);
+    visit(
+        command,
+        &root_path,
+        None,
+        meta.category,
+        access,
+        vec![display],
+        vec![command.name.clone()],
+        locale,
+        out,
+    );
+}
+
+fn resolve_links(collected: &mut [Entry]) {
     let visible: std::collections::HashSet<String> =
         collected.iter().map(|entry| entry.path.clone()).collect();
     let parents: std::collections::HashMap<String, Option<String>> = collected
         .iter()
         .map(|entry| (entry.path.clone(), entry.parent.clone()))
         .collect();
-    for entry in &mut collected {
+    for entry in collected {
         let Some(meta) = catalog::meta(&entry.path) else {
             continue;
         };
@@ -381,13 +400,31 @@ where
             .map(|path| (*path).to_string())
             .collect();
     }
+}
 
-    collected.sort_by_key(|entry| catalog::position(&entry.path).unwrap_or(usize::MAX));
-
-    Model {
-        locale: locale.to_string(),
-        entries: collected,
-    }
+fn param_views(
+    command: &poise::Command<BotData, BotErr>,
+    path: &str,
+    locale: &str,
+) -> Vec<ParamView> {
+    command
+        .parameters
+        .iter()
+        .map(|param| {
+            let name_key = format!("command.{path}.{}.name", param.name);
+            let description_key = format!("command.{path}.{}.description", param.name);
+            ParamView {
+                name: localized_name(&name_key, locale, &param.name),
+                description: localized_name(
+                    &description_key,
+                    locale,
+                    param.description.as_deref().unwrap_or(""),
+                ),
+                kind: param_kind(param),
+                required: param.required,
+            }
+        })
+        .collect()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -407,26 +444,6 @@ fn visit(
         locale,
         command.description.as_deref().unwrap_or(""),
     );
-
-    let params = command
-        .parameters
-        .iter()
-        .map(|param| {
-            let name_key = format!("command.{path}.{}.name", param.name);
-            let description_key = format!("command.{path}.{}.description", param.name);
-            ParamView {
-                name: localized_name(&name_key, locale, &param.name),
-                description: localized_name(
-                    &description_key,
-                    locale,
-                    param.description.as_deref().unwrap_or(""),
-                ),
-                kind: param_kind(param),
-                required: param.required,
-            }
-        })
-        .collect();
-
     out.push(Entry {
         path: path.to_string(),
         parent: parent.map(str::to_string),
@@ -435,7 +452,7 @@ fn visit(
         base_segments: base_segments.clone(),
         summary,
         access,
-        params,
+        params: param_views(command, path, locale),
         subcommands: Vec::new(),
         related: Vec::new(),
     });
@@ -445,12 +462,14 @@ fn visit(
         let Some(meta) = catalog::meta(&sub_path) else {
             continue;
         };
-        let display = localized_name(&format!("command.{sub_path}.name"), locale, &sub.name);
         let mut sub_display = display_segments.clone();
-        sub_display.push(display);
+        sub_display.push(localized_name(
+            &format!("command.{sub_path}.name"),
+            locale,
+            &sub.name,
+        ));
         let mut sub_base = base_segments.clone();
         sub_base.push(sub.name.clone());
-
         visit(
             sub,
             &sub_path,
